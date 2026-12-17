@@ -144,6 +144,7 @@ class CommandPasswordMasker(Masker[list[str]]):
         规则：``--password=`` 等已登记长形式前缀始终屏蔽；紧凑短形式按 ``cmd[0]`` 识别
         的工具名命中 :attr:`_tool_flags` 时屏蔽（且其后须有附加值，即
         ``len(part) > len(flag)``）；``cmd`` 为空时返回空列表。
+        多个短标志同时命中时取最长的。
         """
         placeholder = self.mask_placeholder * 3
         parts = list(cmd)
@@ -157,8 +158,10 @@ class CommandPasswordMasker(Masker[list[str]]):
             if long_hit is not None:
                 masked.append(f'{long_hit}{placeholder}')
                 continue
-            # 紧凑短形式：命中已注册前缀且其后有附加值（len>len(flag)）才屏蔽
-            hit = next((f for f in flags if part.startswith(f) and len(part) > len(f)), None)
+            # 紧凑短形式：命中已注册前缀且其后有附加值（len>len(flag)）才屏蔽；
+            # 多个前缀同时命中时取最长的——flags 是 frozenset，遍历顺序不定，不能取“第一个”
+            matched = (f for f in flags if part.startswith(f) and len(part) > len(f))
+            hit = max(matched, key=len, default=None)
             if hit is not None:
                 masked.append(f'{hit}{placeholder}')
             else:

@@ -5,6 +5,7 @@
 有效防止因字段缺失或为空导致的运行时错误。
 """
 
+import inspect
 from collections.abc import Sequence
 from dataclasses import MISSING, fields
 from typing import Any, TypeVar
@@ -24,6 +25,7 @@ def check_dataclass_required_fields(data: dict[str, Any], data_class: type[T],
     支持两种模式：
     1. 传入 required_fields：检查指定的字段列表
     2. required_fields 为 None：自动从 data_class 获取没有默认值的字段
+    （带默认值的字段不算必填，默认值无论是直接给定还是由 default_factory 生成）
 
     Args:
         data: 待校验的数据字典。
@@ -37,11 +39,40 @@ def check_dataclass_required_fields(data: dict[str, Any], data_class: type[T],
     if required_fields is not None:
         required = set(required_fields)
     else:
-        required = {f.name for f in fields(data_class) if f.default is MISSING} # type: ignore[arg-type]
+        # 默认值有两种形态（default 与 default_factory），都没有才算必填
+        required = {
+            f.name
+            for f in fields(data_class)  # type: ignore[arg-type]
+            if f.default is MISSING and f.default_factory is MISSING
+        }
     # 检查字段是否存在
     missing = required - data.keys()
     if missing:
         raise ValueError(f"{data_class.__name__} 缺少字段: {', '.join(sorted(missing))}")
+
+
+def check_dataclass_unknown_fields(data: dict[str, Any], data_class: type[T]) -> None:
+    """
+    检查数据字典是否含有 dataclass 未定义的字段。
+
+    与 :func:`check_dataclass_required_fields` 配对：前者管缺字段，本函数管多字段。
+    多出来的键多为字段名拼错。放任不管的话，会在 data_class(**data) 处抛出不易定位的 TypeError。
+
+    以构造器签名为准而非 dataclasses.fields()：InitVar 是合法入参但不在 fields() 的结果里，
+    ClassVar 不是入参；签名恰好只含构造时能传的名字。
+
+    Args:
+        data: 待校验的数据字典。
+        data_class: dataclass 类类型。
+
+    Raises:
+        ValueError: 当数据字典含有 dataclass 未定义的字段时抛出。
+    """
+    # 取构造器认的全部入参名，减去它，剩下的就是数据里多出来的键
+    known = set(inspect.signature(data_class).parameters)
+    unknown = data.keys() - known
+    if unknown:
+        raise ValueError(f"{data_class.__name__} 含未定义字段: {', '.join(sorted(unknown))}")
 
 
 def check_required_fields_not_empty(obj: Any, required_fields: Sequence[str],

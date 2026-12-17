@@ -7,10 +7,10 @@
 
 import json
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast
 
 from . import logutil
-from .validation import check_dataclass_required_fields
+from .validation import check_dataclass_required_fields, check_dataclass_unknown_fields
 
 log = logutil.getLogger(__name__)
 
@@ -22,7 +22,8 @@ def load_dataclass_from_json_file(file_path: str | Path, data_class: type[T]) ->
     """
     从 JSON 文件加载 dataclass 实例对象。
 
-    读取指定路径的 JSON 文件，自动校验 dataclass 的必填字段后返回实例对象。
+    读取指定路径的 JSON 文件，校验后返回实例对象：文件顶层必须是 JSON 对象，
+    其中的键必须是 dataclass 定义过的字段，必填字段不得缺失。
     适用于所有使用 dataclass 定义的类。
 
     Args:
@@ -34,17 +35,25 @@ def load_dataclass_from_json_file(file_path: str | Path, data_class: type[T]) ->
 
     Raises:
         FileNotFoundError: 文件不存在时抛出。
-        ValueError: 文件缺少必填字段时抛出。
+        ValueError: 文件顶层不是 JSON 对象、含未定义的字段、或缺少必填字段时抛出。
         json.JSONDecodeError: JSON 格式解析失败时抛出。
     """
-    # 确保 file_path 是 Path 对象，检查文件是否存在
-    log.info(f"加载文件: {file_path}")
+    # 检查文件是否存在
     file_path = Path(file_path)
+    log.info("加载文件: %s", file_path)
     if not file_path.exists():
         raise FileNotFoundError(f"文件不存在: {file_path}")
-    # 读取 JSON 文件内容
-    with open(file_path, 'r', encoding='utf-8') as f:
-        data: dict[str, Any] = json.load(f)
-    # 校验必填字段
-    check_dataclass_required_fields(data, data_class)
-    return data_class(**data)
+
+    # 读取并解析
+    data: Any = json.loads(file_path.read_text(encoding='utf-8'))
+
+    # 校验结构：顶层须为 JSON 对象
+    if not isinstance(data, dict):
+        # 内容不是对象属于外部数据损坏、而非入参类型误用，故抛 ValueError（先例见 oss 旁车读取）
+        raise ValueError(f"配置文件不是 JSON 对象: {file_path}，实际为 {type(data).__name__}")  # noqa: TRY004
+    fields_map: dict[str, Any] = cast('dict[str, Any]', data)
+
+    # 校验字段：不得多（未定义）、不得缺（必填）
+    check_dataclass_unknown_fields(fields_map, data_class)
+    check_dataclass_required_fields(fields_map, data_class)
+    return data_class(**fields_map)

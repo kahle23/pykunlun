@@ -7,6 +7,7 @@
 
 import importlib
 import importlib.util
+import sys
 from collections.abc import Callable
 from types import ModuleType
 from typing import Any
@@ -21,7 +22,8 @@ def import_module(module_name: str, install_name: str | None = None) -> ModuleTy
     """
     动态导入模块，未安装时自动安装。
 
-    先尝试导入指定模块，若模块不存在则自动通过 pip 安装后重新导入。
+    先尝试导入指定模块；仅当报错指向该模块自身（或其顶级包）缺失时，才通过 pip 安装后重新导入。
+    模块已安装、只是它内部的依赖缺失时，原样抛出导入错误，不触发安装——那种情况重装它也无济于事。
 
     Args:
         module_name: 要导入的模块名（如 "requests"）。
@@ -31,23 +33,28 @@ def import_module(module_name: str, install_name: str | None = None) -> ModuleTy
         导入成功后的模块对象。
 
     Raises:
-        ImportError: 模块导入失败且自动安装也失败时抛出。
+        ImportError: 自动安装失败时抛出；模块自身依赖缺失时，原样抛出导入过程中报的错。
     """
-    # 如果未指定安装包名，则使用模块名
+    # 未指定安装包名时，使用模块名
     if not install_name:
         install_name = module_name
+
     # 尝试导入模块
     try:
-        log.debug(f"正在导入模块 {module_name}")
+        log.debug("正在导入模块 %s", module_name)
         return importlib.import_module(module_name)
-    except ImportError:
+    except ModuleNotFoundError as e:
+        # e.name 是缺失的模块名。缺的若不是要导入的模块本身（或其顶级包），
+        # 说明是它内部的依赖没装——重装它无济于事，原样抛出
+        if e.name not in (module_name, module_name.partition('.')[0]):
+            raise
         log.warning("模块 %s 未安装，开始安装 %s", module_name, install_name)
-        # 尝试安装模块
+
+        # 安装后重新导入
         success, msg = pip.install(install_name)
         if not success:
-            raise ImportError(f"安装 {install_name} 失败: {msg}")
-        # 安装成功后，重新导入模块
-        log.info(f"{install_name} 安装成功，重新导入 {module_name}")
+            raise ImportError(f"安装 {install_name} 失败: {msg}") from e
+        log.info("%s 安装成功，重新导入 %s", install_name, module_name)
         return importlib.import_module(module_name)
 
 
@@ -77,12 +84,33 @@ def is_installed(module_name: str) -> bool:
         return False
 
 
+def _find_host_globals(loader: Callable[[str], Any]) -> dict[str, Any] | None:
+    """
+    找出把 *loader* 挂成本模块 ``__getattr__`` 的那个模块（宿主），返回其全局命名空间。
+
+    以“谁的 ``__getattr__`` 就是这个加载器”为准，而不是取调用栈上一帧：
+    这样无论加载器是在宿主模块顶层直接创建，还是经某个辅助函数转手创建，都能找对宿主。
+    找不到（加载器没挂到任何模块上，或挂之前被包装过）时返回 ``None``。
+
+    Args:
+        loader: :func:`create_lazy_loader` 返回的加载器函数。
+
+    Returns:
+        宿主模块的全局命名空间；找不到宿主时为 ``None``。
+    """
+    for module in list(sys.modules.values()):
+        if getattr(module, "__getattr__", None) is loader:
+            return vars(module)
+    return None
+
+
 def create_lazy_loader(lazy_imports: dict[str, str]) -> Callable[[str], Any]:
     """
     创建模块懒加载器。
 
     生成一个 __getattr__ 函数，用于实现模块属性的延迟导入。
-    首次访问属性时才导入对应模块，导入后缓存到全局变量中。
+    首次访问属性时才导入对应模块，导入后缓存进宿主模块自己的全局命名空间，
+    之后访问该属性不再触发本加载器。
 
     Args:
         lazy_imports: 懒加载映射字典。
@@ -104,13 +132,21 @@ def create_lazy_loader(lazy_imports: dict[str, str]) -> Callable[[str], Any]:
 
         访问 ``mypkg.test`` 时才会实际导入 ``mypkg.test.t1`` 模块。
     """
+    # 宿主模块的全局命名空间：首次成功加载某个属性时定位一次，之后复用
+    host_globals: dict[str, Any] | None = None
+
     def __getattr__(name: str) -> Any:
-        if name in lazy_imports:
-            module_path = lazy_imports[name]
-            module = importlib.import_module(module_path)
-            value = getattr(module, name)
-            globals()[name] = value
-            return value
-        raise AttributeError(f"module has no attribute {name!r}")
-    # 返回懒加载函数
+        nonlocal host_globals
+        if name not in lazy_imports:
+            raise AttributeError(f"module has no attribute {name!r}")
+        module = importlib.import_module(lazy_imports[name])
+        value = getattr(module, name)
+
+        # 缓存回宿主模块（而不是定义本函数的 modutil）；找不到宿主就只返回值，不往任何地方写
+        if host_globals is None:
+            host_globals = _find_host_globals(__getattr__)
+        if host_globals is not None:
+            host_globals[name] = value
+        return value
+
     return __getattr__
