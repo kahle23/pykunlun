@@ -7,7 +7,7 @@
 在构造客户端实例时自动完成。
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass
@@ -40,6 +40,11 @@ class RdbCfg:
               - MySQL / PostgreSQL 等网络库：驱动连接层无法指定只读，由 :class:`RdbManager` 在注册时
                 自动用 :class:`RdbReadOnlyClient` 代理包裹真实客户端，于客户端层解析 SQL 首动词，
                 命中写操作（INSERT/UPDATE/DELETE/CREATE/DROP/...）即拒绝；为启发式拦截，非数据库级权限保障。
+        aliases: 实例别名列表（默认空列表）。
+            供 :class:`RdbManager` 按别名查找实例：注册实例时登记进别名索引，
+            之后 :meth:`RdbManager.get_client` / :meth:`RdbManager.query` / :meth:`RdbManager.execute`
+            既可用实例名也可用别名定位实例。仅为本库内的名字映射用，**不参与数据库连接**，
+            不会被传给任何数据库驱动。
 
     校验策略：RdbCfg 为纯数据容器，自身不做任何校验；
     各数据库的校验与默认值补全（必填字段差异）
@@ -55,3 +60,4 @@ class RdbCfg:
     database: str | None = None
     validation_query: str | None = None
     read_only: bool = False
+    aliases: list[str] = field(default_factory=list[str])

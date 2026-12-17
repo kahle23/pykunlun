@@ -106,7 +106,7 @@ def _run(store: SqlitePlanTaskService, rid: int) -> TaskRun:
 
 @pytest.mark.parametrize('old,new', [(o, n) for o, targets in TASK_TRANSITIONS.items()
                                      for n in targets])
-def test_task_legal_transitions(old: str, new: str):
+def test_task_legal_transitions(old: str, new: str) -> None:
     assert_task_transition(old, new)
 
 
@@ -118,14 +118,14 @@ def test_task_legal_transitions(old: str, new: str):
     ('completed', 'cancelled'), ('failed', 'pending'),
     ('bogus', 'running'),
 ])
-def test_task_illegal_transitions(old: str, new: str):
+def test_task_illegal_transitions(old: str, new: str) -> None:
     with pytest.raises(ValueError, match='非法|未知'):
         assert_task_transition(old, new)
 
 
 @pytest.mark.parametrize('old,new', [(o, n) for o, targets in STEP_TRANSITIONS.items()
                                      for n in targets])
-def test_step_legal_transitions(old: str, new: str):
+def test_step_legal_transitions(old: str, new: str) -> None:
     assert_step_transition(old, new)
 
 
@@ -136,7 +136,7 @@ def test_step_legal_transitions(old: str, new: str):
     ('skipped', 'pending'), ('skipped', 'running'),
     ('bogus', 'running'),
 ])
-def test_step_illegal_transitions(old: str, new: str):
+def test_step_illegal_transitions(old: str, new: str) -> None:
     with pytest.raises(ValueError, match='非法|未知'):
         assert_step_transition(old, new)
 
@@ -149,7 +149,7 @@ def test_step_illegal_transitions(old: str, new: str):
     (4, 5, 'pending'),
     (5, 5, 'failed'),
 ])
-def test_step_disposition_on_fail(retry_count: int, max_retries: int, expected: str):
+def test_step_disposition_on_fail(retry_count: int, max_retries: int, expected: str) -> None:
     assert step_disposition_on_fail(retry_count, max_retries) == expected
 
 # endregion
@@ -157,7 +157,7 @@ def test_step_disposition_on_fail(retry_count: int, max_retries: int, expected: 
 
 # region ======== 数据类 ========
 
-def test_plan_task_dict_roundtrip():
+def test_plan_task_dict_roundtrip() -> None:
     t = PlanTask(title='T', goal='G', params={'a': 1}, max_retries=3)
     d = t.to_dict()
     assert d['title'] == 'T' and d['params'] == {'a': 1}
@@ -165,7 +165,7 @@ def test_plan_task_dict_roundtrip():
     assert r.title == 'T' and r.params == {'a': 1} and r.max_retries == 3
 
 
-def test_task_step_defaults():
+def test_task_step_defaults() -> None:
     s = TaskStep(task_id=1, name='n', instruction='i')
     assert s.status == 'pending' and s.step_type == 'agent'
     assert s.max_retries is None and s.seq is None
@@ -175,13 +175,13 @@ def test_task_step_defaults():
 
 # region ======== 管理器 ========
 
-def test_manager_unregistered_raises():
+def test_manager_unregistered_raises() -> None:
     m = PlanTaskManager()
     with pytest.raises(KeyError, match='未注册'):
         m.get_service('nope')
 
 
-def test_manager_forward(mgr: PlanTaskManager, store: SqlitePlanTaskService):
+def test_manager_forward(mgr: PlanTaskManager, store: SqlitePlanTaskService) -> None:
     """Manager 转发到默认实例（含 name 参数插位）。"""
     tid = mgr.create_task(PlanTask(title='T', goal='G'))
     assert _task(store, tid).title == 'T'
@@ -193,19 +193,19 @@ def test_manager_forward(mgr: PlanTaskManager, store: SqlitePlanTaskService):
 
 # region ======== 建表 / 任务 / 步骤基础 ========
 
-def test_rejects_memory_path():
+def test_rejects_memory_path() -> None:
     with pytest.raises(ValueError, match=':memory:'):
         SqlitePlanTaskService(':memory:')
 
 
-def test_init_is_idempotent(store: SqlitePlanTaskService):
+def test_init_is_idempotent(store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store)
     store.setup()
     store.setup()
     assert store.get_task(tid) is not None
 
 
-def test_create_and_get_task(store: SqlitePlanTaskService):
+def test_create_and_get_task(store: SqlitePlanTaskService) -> None:
     tid = store.create_task(PlanTask(
         title='补文档', goal='补全 README', params={'repo': 'x'}, created_by='kahle', source_id=7))
     assert tid >= 1
@@ -217,7 +217,7 @@ def test_create_and_get_task(store: SqlitePlanTaskService):
     assert store.get_task(99999) is None
 
 
-def test_list_tasks_progress(store: SqlitePlanTaskService):
+def test_list_tasks_progress(store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store)
     _mk_steps(store, tid, names=('a', 'b'))
     pkg = store.claim_next_step(tid)
@@ -230,7 +230,7 @@ def test_list_tasks_progress(store: SqlitePlanTaskService):
     assert rows[0]['total'] == 2 and rows[0]['done'] == 1
 
 
-def test_update_task_whitelist(store: SqlitePlanTaskService):
+def test_update_task_whitelist(store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store)
     assert store.update_task(tid, {'title': '新标题', 'params': {'k': 'v'}}) is True
     assert _task(store, tid).title == '新标题'
@@ -239,7 +239,7 @@ def test_update_task_whitelist(store: SqlitePlanTaskService):
     assert _task(store, tid).status == 'pending'
 
 
-def test_add_step_seq_and_inheritance(store: SqlitePlanTaskService):
+def test_add_step_seq_and_inheritance(store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store, max_retries=3)
     s1 = store.add_step(TaskStep(task_id=tid, name='s1', instruction='i1'))   # seq 自动 1
     s2 = store.add_step(TaskStep(task_id=tid, name='s2', instruction='i2'))   # seq 自动 2
@@ -252,7 +252,7 @@ def test_add_step_seq_and_inheritance(store: SqlitePlanTaskService):
         store.add_step(TaskStep(task_id=999, name='s', instruction='i'))
 
 
-def test_add_steps_batch(store: SqlitePlanTaskService):
+def test_add_steps_batch(store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store)
     n = store.add_steps([
         TaskStep(task_id=tid, name='a', instruction='ia'),
@@ -272,7 +272,7 @@ def test_add_steps_batch(store: SqlitePlanTaskService):
 
 # region ======== claim / finish / fail 主循环 ========
 
-def test_claim_returns_context_package(store: SqlitePlanTaskService):
+def test_claim_returns_context_package(store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store)
     sids = _mk_steps(store, tid, names=('one', 'two'))
     pkg = store.claim_next_step(tid, session_id='sess-1', agent_name='zcode')
@@ -292,7 +292,7 @@ def test_claim_returns_context_package(store: SqlitePlanTaskService):
     assert run.input_snapshot and 'step' in run.input_snapshot
 
 
-def test_claim_context_carries_prior_summaries(store: SqlitePlanTaskService):
+def test_claim_context_carries_prior_summaries(store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store)
     _mk_steps(store, tid, names=('one', 'two'))
     p1 = store.claim_next_step(tid)
@@ -305,7 +305,7 @@ def test_claim_context_carries_prior_summaries(store: SqlitePlanTaskService):
         {'seq': 1, 'name': 'one', 'result_summary': '第一步完成：索引就绪'}]
 
 
-def test_claim_no_pending_returns_none(store: SqlitePlanTaskService):
+def test_claim_no_pending_returns_none(store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store)
     _mk_steps(store, tid, names=('one',))
     p = store.claim_next_step(tid)
@@ -315,7 +315,7 @@ def test_claim_no_pending_returns_none(store: SqlitePlanTaskService):
     assert _task(store, tid).status == 'completed'   # 末步自动收口
 
 
-def test_finish_defaults_summary_from_output(store: SqlitePlanTaskService):
+def test_finish_defaults_summary_from_output(store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store)
     _mk_steps(store, tid, names=('one',))
     p = store.claim_next_step(tid)
@@ -328,7 +328,7 @@ def test_finish_defaults_summary_from_output(store: SqlitePlanTaskService):
     assert run.status == 'succeeded' and run.output == long_output
 
 
-def test_finish_terminal_run_returns_false(store: SqlitePlanTaskService):
+def test_finish_terminal_run_returns_false(store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store)
     _mk_steps(store, tid, names=('one',))
     p = store.claim_next_step(tid)
@@ -337,7 +337,7 @@ def test_finish_terminal_run_returns_false(store: SqlitePlanTaskService):
     assert store.finish_run(p['run_id'], output='again') is False   # 重复 finish 不流转
 
 
-def test_finish_records_token_usage(store: SqlitePlanTaskService):
+def test_finish_records_token_usage(store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store)
     _mk_steps(store, tid, names=('one',))
     p = store.claim_next_step(tid)
@@ -347,7 +347,7 @@ def test_finish_records_token_usage(store: SqlitePlanTaskService):
     assert _run(store, p['run_id']).token_usage == 12345
 
 
-def test_finish_without_token_usage_keeps_null(store: SqlitePlanTaskService):
+def test_finish_without_token_usage_keeps_null(store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store)
     _mk_steps(store, tid, names=('one',))
     p = store.claim_next_step(tid)
@@ -356,7 +356,7 @@ def test_finish_without_token_usage_keeps_null(store: SqlitePlanTaskService):
     assert _run(store, p['run_id']).token_usage is None
 
 
-def test_fail_within_budget_retries(store: SqlitePlanTaskService):
+def test_fail_within_budget_retries(store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store, max_retries=1)
     sids = _mk_steps(store, tid, names=('one', 'two'))
     p1 = store.claim_next_step(tid)
@@ -373,7 +373,7 @@ def test_fail_within_budget_retries(store: SqlitePlanTaskService):
     assert len(store.list_runs(sids[0])) == 2
 
 
-def test_fail_exhausted_fails_task(store: SqlitePlanTaskService):
+def test_fail_exhausted_fails_task(store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store, max_retries=1)
     sids = _mk_steps(store, tid, names=('one', 'two'))
     p1 = store.claim_next_step(tid)
@@ -387,7 +387,7 @@ def test_fail_exhausted_fails_task(store: SqlitePlanTaskService):
     assert store.claim_next_step(tid) is None          # failed 任务不再派发
 
 
-def test_fail_terminal_run_returns_empty(store: SqlitePlanTaskService):
+def test_fail_terminal_run_returns_empty(store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store)
     _mk_steps(store, tid, names=('one',))
     p = store.claim_next_step(tid)
@@ -400,7 +400,7 @@ def test_fail_terminal_run_returns_empty(store: SqlitePlanTaskService):
 
 # region ======== skip / retry / pause / resume / cancel ========
 
-def test_skip_pending_step(store: SqlitePlanTaskService):
+def test_skip_pending_step(store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store)
     sids = _mk_steps(store, tid, names=('one', 'two'))
     assert store.skip_step(sids[0], reason='不需要') is True
@@ -413,14 +413,53 @@ def test_skip_pending_step(store: SqlitePlanTaskService):
     assert p2 is None
 
 
-def test_skip_non_pending_fails(store: SqlitePlanTaskService):
+def test_skip_reason_enters_next_claim_context(store: SqlitePlanTaskService) -> None:
+    """skip 的 --reason 落 result_summary（[已跳过] 前缀），进入后续 claim 的 context 链。"""
+    tid = _mk_task(store)
+    sids = _mk_steps(store, tid, names=('one', 'two', 'three'))
+    p = store.claim_next_step(tid)
+    assert p is not None
+    store.finish_run(p['run_id'], output='ok', summary='一完成')
+    assert store.skip_step(sids[1], reason='产物已在 /data/x.xlsx') is True
+    p2 = store.claim_next_step(tid)
+    assert p2 is not None
+    assert p2['step']['name'] == 'three'
+    assert p2['context'] == [
+        {'seq': 1, 'name': 'one', 'result_summary': '一完成'},
+        {'seq': 2, 'name': 'two', 'result_summary': '[已跳过] 产物已在 /data/x.xlsx'},
+    ]
+
+
+def test_skip_without_reason_writes_bare_marker(store: SqlitePlanTaskService) -> None:
+    """不带 --reason 的 skip 也写 [已跳过] 标记，下游仍可从 context 得知该步被跳过。"""
+    tid = _mk_task(store)
+    sids = _mk_steps(store, tid, names=('one', 'two'))
+    assert store.skip_step(sids[0]) is True
+    p = store.claim_next_step(tid)
+    assert p is not None
+    assert p['context'] == [{'seq': 1, 'name': 'one', 'result_summary': '[已跳过]'}]
+
+
+def test_retry_skipped_step_clears_skip_marker(store: SqlitePlanTaskService) -> None:
+    """skipped 步骤复活时清空 [已跳过] 摘要与 finished_at，防跳过标记残留。"""
+    tid = _mk_task(store)
+    sids = _mk_steps(store, tid, names=('one',))
+    assert store.skip_step(sids[0], reason='先跳过') is True
+    assert _step(store, sids[0]).result_summary == '[已跳过] 先跳过'
+    assert store.retry_step(sids[0]) is True
+    step = _step(store, sids[0])
+    assert step.status == 'pending'
+    assert step.result_summary is None and step.finished_at is None
+
+
+def test_skip_non_pending_fails(store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store)
     sids = _mk_steps(store, tid, names=('one',))
     store.claim_next_step(tid)                         # step → running
     assert store.skip_step(sids[0]) is False
 
 
-def test_skip_last_remaining_step_completes_task(store: SqlitePlanTaskService):
+def test_skip_last_remaining_step_completes_task(store: SqlitePlanTaskService) -> None:
     """skip 视同有意完成：跳过最后剩余步骤时 running 任务自动收口。"""
     tid = _mk_task(store)
     sids = _mk_steps(store, tid, names=('one', 'two'))
@@ -432,7 +471,7 @@ def test_skip_last_remaining_step_completes_task(store: SqlitePlanTaskService):
     assert _task(store, tid).status == 'completed'   # 跳过最后剩余步骤 → 收口
 
 
-def test_finish_completes_when_rest_skipped(store: SqlitePlanTaskService):
+def test_finish_completes_when_rest_skipped(store: SqlitePlanTaskService) -> None:
     """先跳过后续步骤，最后一个实际执行步骤 finish 时收口（skipped 不阻断判定）。"""
     tid = _mk_task(store)
     sids = _mk_steps(store, tid, names=('one', 'two'))
@@ -443,7 +482,7 @@ def test_finish_completes_when_rest_skipped(store: SqlitePlanTaskService):
     assert _task(store, tid).status == 'completed'
 
 
-def test_skip_all_steps_keeps_task_pending(store: SqlitePlanTaskService):
+def test_skip_all_steps_keeps_task_pending(store: SqlitePlanTaskService) -> None:
     """从未 claim 的任务跳完全部步骤保持 pending（pending→completed 不合法）。"""
     tid = _mk_task(store)
     sids = _mk_steps(store, tid, names=('one',))
@@ -451,7 +490,7 @@ def test_skip_all_steps_keeps_task_pending(store: SqlitePlanTaskService):
     assert _task(store, tid).status == 'pending'
 
 
-def test_retry_step_revives_failed(store: SqlitePlanTaskService):
+def test_retry_step_revives_failed(store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store, max_retries=0)
     sids = _mk_steps(store, tid, names=('one',))
     p = store.claim_next_step(tid)
@@ -467,13 +506,13 @@ def test_retry_step_revives_failed(store: SqlitePlanTaskService):
     assert p2['step']['id'] == sids[0]
 
 
-def test_retry_only_failed_or_skipped(store: SqlitePlanTaskService):
+def test_retry_only_failed_or_skipped(store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store)
     sids = _mk_steps(store, tid, names=('one',))
     assert store.retry_step(sids[0]) is False          # pending 不可 retry
 
 
-def test_pause_resume(store: SqlitePlanTaskService):
+def test_pause_resume(store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store)
     _mk_steps(store, tid, names=('one',))
     p = store.claim_next_step(tid)
@@ -489,7 +528,7 @@ def test_pause_resume(store: SqlitePlanTaskService):
     assert _task(store, tid).status == 'completed'
 
 
-def test_cancel_connected_effects(store: SqlitePlanTaskService):
+def test_cancel_connected_effects(store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store)
     sids = _mk_steps(store, tid, names=('one', 'two'))
     p = store.claim_next_step(tid)
@@ -502,7 +541,7 @@ def test_cancel_connected_effects(store: SqlitePlanTaskService):
     assert store.cancel(tid) is False                          # 已终态不可再 cancel
 
 
-def test_cancel_pending_task(store: SqlitePlanTaskService):
+def test_cancel_pending_task(store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store)
     assert store.cancel(tid) is True
     assert _task(store, tid).status == 'cancelled'
@@ -512,7 +551,7 @@ def test_cancel_pending_task(store: SqlitePlanTaskService):
 
 # region ======== sweep 僵尸恢复 ========
 
-def test_sweep_task_level_heartbeat_timeout(store: SqlitePlanTaskService):
+def test_sweep_task_level_heartbeat_timeout(store: SqlitePlanTaskService) -> None:
     """任务心跳超时：running run 置 timeout，步骤按预算回 pending，任务保持 running。"""
     tid = _mk_task(store, max_retries=1, heartbeat_timeout_sec=0)   # 阈值 0 → 立即超时
     _mk_steps(store, tid, names=('one',))
@@ -530,7 +569,7 @@ def test_sweep_task_level_heartbeat_timeout(store: SqlitePlanTaskService):
     assert p2['step']['id'] == p['step']['id']
 
 
-def test_sweep_task_level_budget_exhausted(store: SqlitePlanTaskService):
+def test_sweep_task_level_budget_exhausted(store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store, max_retries=0, heartbeat_timeout_sec=0)
     sids = _mk_steps(store, tid, names=('one',))
     store.claim_next_step(tid)
@@ -540,7 +579,7 @@ def test_sweep_task_level_budget_exhausted(store: SqlitePlanTaskService):
     assert _task(store, tid).status == 'failed'
 
 
-def test_sweep_step_level_timeout(store: SqlitePlanTaskService):
+def test_sweep_step_level_timeout(store: SqlitePlanTaskService) -> None:
     """任务心跳正常（阈值大），但单步超时：仅该步骤按超时处理。"""
     tid = _mk_task(store, max_retries=1, heartbeat_timeout_sec=9999)
     sid = store.add_step(TaskStep(task_id=tid, name='慢步骤', instruction='i', timeout_sec=0))
@@ -551,7 +590,7 @@ def test_sweep_step_level_timeout(store: SqlitePlanTaskService):
     assert _step(store, sid).status == 'pending'   # 预算未耗尽回 pending
 
 
-def test_sweep_healthy_task_untouched(store: SqlitePlanTaskService):
+def test_sweep_healthy_task_untouched(store: SqlitePlanTaskService) -> None:
     """心跳与步骤都正常时 sweep 无动作，且幂等（重复执行无副作用）。"""
     tid = _mk_task(store, max_retries=1, heartbeat_timeout_sec=9999)
     _mk_steps(store, tid, names=('one',))
@@ -561,7 +600,7 @@ def test_sweep_healthy_task_untouched(store: SqlitePlanTaskService):
     assert _task(store, tid).status == 'running'
 
 
-def test_sweep_idempotent_on_zombie(store: SqlitePlanTaskService):
+def test_sweep_idempotent_on_zombie(store: SqlitePlanTaskService) -> None:
     """对同一僵尸重复 sweep 不重复流转（run 已 timeout，第二次为 noop）。"""
     tid = _mk_task(store, max_retries=1, heartbeat_timeout_sec=0)
     _mk_steps(store, tid, names=('one',))
@@ -571,7 +610,7 @@ def test_sweep_idempotent_on_zombie(store: SqlitePlanTaskService):
     assert store.sweep() == []
 
 
-def test_sweep_task_total_timeout(store: SqlitePlanTaskService):
+def test_sweep_task_total_timeout(store: SqlitePlanTaskService) -> None:
     """任务总超时：run 置 timeout、running 步骤直接终败（不走预算）、任务 failed。"""
     tid = _mk_task(store, max_retries=5, heartbeat_timeout_sec=9999, timeout_sec=0)
     sids = _mk_steps(store, tid, names=('one',))
@@ -587,7 +626,7 @@ def test_sweep_task_total_timeout(store: SqlitePlanTaskService):
     assert store.sweep() == []                          # 幂等
 
 
-def test_sweep_task_total_timeout_revive_by_retry(store: SqlitePlanTaskService):
+def test_sweep_task_total_timeout_revive_by_retry(store: SqlitePlanTaskService) -> None:
     """任务总超时终败后可用 retry_step 手动复活（预算 +1、任务回 running）。"""
     tid = _mk_task(store, heartbeat_timeout_sec=9999, timeout_sec=0)
     sids = _mk_steps(store, tid, names=('one',))
@@ -598,7 +637,7 @@ def test_sweep_task_total_timeout_revive_by_retry(store: SqlitePlanTaskService):
     assert _task(store, tid).status == 'running'
 
 
-def test_sweep_total_timeout_ignores_unset(store: SqlitePlanTaskService):
+def test_sweep_total_timeout_ignores_unset(store: SqlitePlanTaskService) -> None:
     """未设 timeout_sec 的任务不参与总超时检测（心跳正常则 sweep 无动作）。"""
     tid = _mk_task(store, heartbeat_timeout_sec=9999)   # timeout_sec 默认 None
     _mk_steps(store, tid, names=('one',))
@@ -610,7 +649,7 @@ def test_sweep_total_timeout_ignores_unset(store: SqlitePlanTaskService):
 
 # region ======== 事件 / 产物 ========
 
-def test_events_automatic_and_manual(store: SqlitePlanTaskService):
+def test_events_automatic_and_manual(store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store)
     _mk_steps(store, tid, names=('one',))
     store.claim_next_step(tid)
@@ -622,7 +661,7 @@ def test_events_automatic_and_manual(store: SqlitePlanTaskService):
     assert any('pending → running' in m for m in messages)   # 状态流转自动留痕
 
 
-def test_event_validates_types(store: SqlitePlanTaskService):
+def test_event_validates_types(store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store)
     with pytest.raises(ValueError, match='event_type'):
         store.add_event(tid, 'bogus', 'x')
@@ -630,7 +669,7 @@ def test_event_validates_types(store: SqlitePlanTaskService):
         store.add_event(tid, 'note', 'x', level='fatal')
 
 
-def test_artifacts(store: SqlitePlanTaskService):
+def test_artifacts(store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store)
     aid = store.add_artifact(tid, 'report', 'docs/report.md', note='最终报告')
     assert aid >= 1
@@ -649,7 +688,7 @@ def _py(code: str) -> str:
     return f'"{sys.executable}" -c "{code}"'
 
 
-def test_run_task_bash_success(mgr: PlanTaskManager, store: SqlitePlanTaskService):
+def test_run_task_bash_success(mgr: PlanTaskManager, store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store)
     store.add_step(TaskStep(task_id=tid, name='好步骤', instruction=_py('print(42)'),
                             step_type='bash', seq=1))
@@ -661,7 +700,7 @@ def test_run_task_bash_success(mgr: PlanTaskManager, store: SqlitePlanTaskServic
     assert _task(store, tid).status == 'completed'
 
 
-def test_run_task_bash_fail_budget_flow(mgr: PlanTaskManager, store: SqlitePlanTaskService):
+def test_run_task_bash_fail_budget_flow(mgr: PlanTaskManager, store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store, max_retries=1)
     store.add_step(TaskStep(task_id=tid, name='坏步骤',
                             instruction=_py('import sys; sys.exit(3)'),
@@ -674,7 +713,7 @@ def test_run_task_bash_fail_budget_flow(mgr: PlanTaskManager, store: SqlitePlanT
     assert _task(store, tid).status == 'failed'
 
 
-def test_run_task_timeout_kills_tree(mgr: PlanTaskManager, store: SqlitePlanTaskService):
+def test_run_task_timeout_kills_tree(mgr: PlanTaskManager, store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store)
     store.add_step(TaskStep(task_id=tid, name='卡死步骤',
                             instruction=_py('import time; time.sleep(60)'),
@@ -686,7 +725,7 @@ def test_run_task_timeout_kills_tree(mgr: PlanTaskManager, store: SqlitePlanTask
     assert 'timeout' in (r['summary'] or '')
 
 
-def test_run_task_agent_release_and_stop(mgr: PlanTaskManager, store: SqlitePlanTaskService):
+def test_run_task_agent_release_and_stop(mgr: PlanTaskManager, store: SqlitePlanTaskService) -> None:
     tid = _mk_task(store)
     store.add_step(TaskStep(task_id=tid, name='脚本步骤', instruction=_py('print(1)'),
                             step_type='bash', seq=1))
@@ -706,7 +745,7 @@ def test_run_task_agent_release_and_stop(mgr: PlanTaskManager, store: SqlitePlan
     assert _task(store, tid).status == 'completed'
 
 
-def test_run_task_empty_instruction_guarded(store: SqlitePlanTaskService):
+def test_run_task_empty_instruction_guarded(store: SqlitePlanTaskService) -> None:
     # service 层落库即拒空 instruction；manager 侧的空命令兜底分支防运行时数据被外部改坏
     tid = _mk_task(store)
     with pytest.raises(ValueError, match='instruction 不能为空'):

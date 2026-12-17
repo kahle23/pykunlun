@@ -1,9 +1,11 @@
 """
-关系型数据库驱动客户端管理器（三层注册表：client 类 + client 实例 + 备份服务）。
+关系型数据库驱动客户端管理器（四层注册表：client 类 + client 实例 + 实例别名 + 备份服务）。
 
-:class:`RdbManager` 维护三张注册表：``db_type -> RdbClient 子类`` 的类注册表、
-``name -> RdbClient 实例`` 的实例注册表，以及 ``db_type -> RdbBackupService 实例`` 的备份服务注册表。
-前两者用于按数据库类型/别名工厂化创建与获取客户端实例，后者用于 dump/restore 转发。
+:class:`RdbManager` 维护四张注册表：``db_type -> RdbClient 子类`` 的类注册表、
+``实例名 -> RdbClient 实例`` 的实例注册表、``别名 -> 实例名`` 的别名索引，
+以及 ``db_type -> RdbBackupService 实例`` 的备份服务注册表。
+前两者用于按数据库类型/实例名工厂化创建与获取客户端实例，
+别名索引让查找方法（get_client/query/execute 等）既接受实例名也接受别名，后者用于 dump/restore 转发。
 """
 
 import threading
@@ -22,21 +24,32 @@ log = logutil.getLogger(__name__)
 
 class RdbManager:
     """
-    关系型数据库驱动客户端管理器（双层注册表：类 + 实例）。
+    关系型数据库驱动客户端管理器（四层注册表：类 + 实例 + 别名 + 备份服务）。
 
-    维护两张注册表：
+    维护四张注册表：
 
       - **类注册表** ``db_type -> RdbClient 子类(class)``：管理各数据库类型对应的实现类。
         注册键取自类自身的 :attr:`~RdbClient.db_type`（自动小写归一化），无需调用方显式提供。
         通过 :meth:`register_client_class` 注册后，即可用 :meth:`register` 直接传入 :class:`RdbCfg`，
         由本管理器按 ``cfg.db_type`` 工厂化创建实例——调用方无需手动 ``new``。
-      - **实例注册表** ``name -> RdbClient 实例``：管理绑定具体配置的客户端实例，每个实例绑定一份 :class:`RdbCfg`。
-        同一管理器可注册多份不同配置的实例，通过名称（别名）区分。
+      - **实例注册表** ``实例名 -> RdbClient 实例``：管理绑定具体配置的客户端实例，每个实例绑定一份 :class:`RdbCfg`。
+        同一管理器可注册多份不同配置的实例，通过实例名区分。
+      - **别名索引** ``别名 -> 实例名``：来自各实例 ``cfg.aliases``，注册实例时自动登记。
+        查找方法（:meth:`get_client` / :meth:`query` / :meth:`execute` 等）既接受实例名也接受别名。
+      - **备份服务注册表** ``db_type -> RdbBackupService``（见下方备份服务相关说明）。
 
-    关于 ``name`` 的用途：name 是注册实例的**别名**，用于区分同一数据库类型的不同连接配置，而非区分数据库类型本身。
+    术语约定（贯穿全部方法）：
+
+      - **实例名**：:meth:`register` 时提供的注册键（第一个参数 ``name``），唯一标识一个实例；
+      - **别名**：实例配置 :attr:`~RdbCfg.aliases` 列表里的名字，一个实例可有多个别名，
+        指向注册时的实例名；实例名与别名冲突时**实例名优先**（与实例名相同的别名会被跳过）。
+
+    关于实例名的用途：实例名用于区分同一数据库类型的不同连接配置，而非区分数据库类型本身。
         典型场景是按环境隔离——例如为开发环境与测试环境各注册一个 :class:`MysqlRdbClient` 实例
         （实现类相同、连接配置不同），通过 ``name="dev"`` / ``name="test"`` 分别访问；
-    也可按业务模块命名（如 ``"order_db"``、``"user_db"``）。
+    也可按业务模块命名（如 ``"order_db"``、``"user_db"``）；
+    再为每个实例配上业务侧别名（如 ``cfg.aliases=["开发库", "日常库"]``），
+    查找时用别名与用实例名等价。
 
     :attr:`DEFAULT_NAME` 为默认实例名称。
     除 :meth:`register_client_class`（按类自身 db_type 归档）与 :meth:`register`（须显式提供 name）外，
@@ -91,8 +104,10 @@ class RdbManager:
         """
         # 类注册表：db_type -> RdbClient 子类（用于按 cfg.db_type 工厂化创建实例）
         self._class_registry: dict[str, type[RdbClient]] = {}
-        # 实例注册表：name -> RdbClient 实例（本实例独有）
+        # 实例注册表：实例名 -> RdbClient 实例（本实例独有）
         self._client_registry: dict[str, RdbClient] = {}
+        # 别名索引：别名 -> 实例名（来自各实例 cfg.aliases，register/unregister 时同步维护）
+        self._alias_registry: dict[str, str] = {}
         # 备份服务注册表：db_type -> RdbBackupService 实例（按 db_type 工厂化获取备份服务）
         self._backup_registry: dict[str, RdbBackupService] = {}
         self._lock = threading.RLock()
@@ -252,81 +267,154 @@ class RdbManager:
 
     # endregion
 
-    # region ======== 实例注册表（name -> RdbClient 实例） ========
+    # region ======== 实例注册表（实例名 -> RdbClient 实例） ========
 
-    def _resolve_name(self, name: str | None) -> str:
+    def _fallback_name(self, name: str | None) -> str:
         """
-        将名称解析为注册表键：为空时回落到 :attr:`DEFAULT_NAME`。
+        注册键的空值回落：为空时使用 :attr:`DEFAULT_NAME`，否则原样返回。
+
+        供 :meth:`register` / :meth:`unregister` 使用——二者的 ``name`` 是**注册键（实例名）**，
+        不做别名映射（否则按别名注册/注销会误伤别名指向的实例）。
         """
         return name if name else self.DEFAULT_NAME
 
+    def _resolve_name(self, name: str | None) -> str:
+        """
+        将名称解析为注册表键（实例名），供查找方法（get_client/query/execute 等）使用。
+
+        解析优先级：为空时回落 :attr:`DEFAULT_NAME`；是实例名则原样返回；
+        是别名则返回对应的实例名；二者都不是则原样返回
+        （保留调用方输入，使后续报错信息里展示的仍是用户给的名字）。
+        """
+        if not name:
+            return self.DEFAULT_NAME
+        if name in self._client_registry:
+            return name
+        return self._alias_registry.get(name, name)
+
+    def _refresh_aliases(self, instance_name: str, aliases: list[str]) -> None:
+        """
+        重建指定实例的别名登记（内部工具，须持 :attr:`_lock` 调用）。
+
+        先清掉该实例的旧别名（同一实例重复注册时避免残留），再按以下规则登记新别名：
+
+          - 去首尾空白；空白串跳过（非字符串项同样跳过）；
+          - 与任何已注册实例名相同 → 打 warning 跳过（实例名优先）；
+          - 已被其他实例占用 → 打 warning 跳过（先注册者优先）；
+          - 已属于本实例 → 幂等跳过，不重复登记。
+
+        另外当新实例名恰好撞上其他实例已有的别名时，移除该别名并打 warning，保证实例名优先。
+
+        Args:
+            instance_name: 实例名（注册表键）。
+            aliases: 待登记的别名列表（来自 ``cfg.aliases``）。
+        """
+        # 1) 清掉本实例的旧别名（重复注册场景）
+        for alias in [a for a, target in self._alias_registry.items() if target == instance_name]:
+            del self._alias_registry[alias]
+        # 2) 新实例名与其他实例的别名冲突时，实例名优先：移除冲突别名
+        owner = self._alias_registry.pop(instance_name, None)
+        if owner is not None:
+            log.warning(
+                "别名 '%s' 原指向实例 '%s'，与新注册的实例名冲突，已移除原别名（实例名优先）",
+                instance_name, owner,
+            )
+        # 3) 登记新别名
+        for raw in aliases or []:
+            alias = raw.strip() if isinstance(raw, str) else ''
+            if not alias:
+                continue
+            if alias in self._client_registry:
+                log.warning("别名 '%s' 与已注册的实例名相同，跳过（实例名优先）", alias)
+                continue
+            owner = self._alias_registry.get(alias)
+            if owner is not None:
+                if owner == instance_name:
+                    continue
+                log.warning("别名 '%s' 已被实例 '%s' 占用，跳过", alias, owner)
+                continue
+            self._alias_registry[alias] = instance_name
+
     def register(self, name: str, rdb_client: RdbClient | RdbCfg) -> None:
         """
-        注册或替换指定名称的客户端实例。
+        注册或替换指定实例名的客户端实例。
 
         第二个参数支持两种形式：
 
-          - :class:`RdbClient` 实例：直接按名称归档（不依赖类注册表）；
+          - :class:`RdbClient` 实例：直接按实例名归档（不依赖类注册表）；
           - :class:`RdbCfg` 配置：按 ``cfg.db_type`` 从类注册表取出实现类，自动 ``cls(cfg)`` 工厂化创建实例后归档。
             此时要求对应实现类已通过 :meth:`register_client_class` 注册，且 ``cfg.db_type`` 不能为空。
 
         无论哪种形式，若配置 ``read_only=True``，均自动用 :class:`RdbReadOnlyClient` 代理包裹
         （见 :meth:`_maybe_wrap_read_only`），使注册的只读实例具备客户端层写拦截。
 
+        同时按 ``cfg.aliases`` 重建该实例的别名登记（见 :meth:`_refresh_aliases`）；
+        重复注册同一实例名时旧别名先清后建。
+
         Args:
-            name: 实例名称（别名）；为空时使用 :attr:`DEFAULT_NAME`。
+            name: 实例名（注册键）；为空时使用 :attr:`DEFAULT_NAME`。
             rdb_client: :class:`RdbClient` 实例，或 :class:`RdbCfg` 配置。
 
         Raises:
             ValueError: 传入 :class:`RdbCfg` 但 ``db_type`` 为空、或对应类型
                 未注册时抛出。
         """
-        key = self._resolve_name(name)
+        key = self._fallback_name(name)
+        # 别名在只读代理包裹前提取（代理经 __getattr__ 虽也暴露 cfg，包裹前取更直接）
         if isinstance(rdb_client, RdbCfg):
+            aliases = rdb_client.aliases
             client = self._create_client_from_cfg(rdb_client)   # 已含只读包裹
         else:
+            aliases = rdb_client.cfg.aliases
             client = self._maybe_wrap_read_only(rdb_client)     # 预构造实例同样包裹
         with self._lock:
             self._client_registry[key] = client
+            self._refresh_aliases(key, aliases)
 
     def unregister(self, name: str | None = None) -> bool:
         """
-        取消注册指定名称的客户端实例。
+        取消注册指定实例名的客户端实例，同时清除该实例的全部别名。
 
         Args:
-            name: 实例名称，省略时使用 :attr:`DEFAULT_NAME`。
+            name: 实例名，省略时使用 :attr:`DEFAULT_NAME`。
 
         Returns:
             是否成功移除。
         """
-        key = self._resolve_name(name)
+        key = self._fallback_name(name)
         with self._lock:
             if key in self._client_registry:
                 del self._client_registry[key]
+                for alias in [a for a, target in self._alias_registry.items() if target == key]:
+                    del self._alias_registry[alias]
                 return True
             return False
 
     def get_client(self, name: str | None = None) -> RdbClient:
         """
-        获取指定名称的客户端实例。
+        获取实例名或别名对应的客户端实例。
 
-        若按名称未找到且已设置 :attr:`_config_loader`，会先调用配置加载器
-        （传入 manager 自身与请求的 name），再重新查找；仍未找到则抛出异常。
+        先按名称解析（实例名直取、别名映射）查找；未找到且已设置 :attr:`_config_loader` 时，
+        先调用配置加载器（传入 manager 自身与请求的名称）加载全部实例与别名，
+        然后**重新解析一次名称再查找**（首次调用时别名索引尚为空，须待加载器登记别名后才能对上）；
+        仍未找到则抛出异常。
 
         Args:
-            name: 实例名称，省略时使用 :attr:`DEFAULT_NAME`。
+            name: 实例名或别名，省略时使用 :attr:`DEFAULT_NAME`。
 
         Returns:
             :class:`RdbClient` 实例。
 
         Raises:
-            ValueError: 该名称尚未注册且配置加载器未能成功加载时抛出。
+            ValueError: 该实例名/别名尚未注册且配置加载器未能成功加载时抛出。
         """
         key = self._resolve_name(name)
         with self._lock:
             client = self._client_registry.get(key)
             if client is None and self._config_loader is not None:
                 self._config_loader(self, key)
+                # 加载器已注册全部实例与别名，此时别名才能解析到：重新解析一次
+                key = self._resolve_name(name)
                 client = self._client_registry.get(key)
             if client is None:
                 registered = ", ".join(self._client_registry.keys()) or "（无）"
@@ -345,6 +433,21 @@ class RdbManager:
         """
         with self._lock:
             return list(self._client_registry.keys())
+
+    def get_alias_map(self) -> dict[str, list[str]]:
+        """
+        获取「实例名 -> 别名列表」映射，供展示（如 ``rdb list``）使用。
+
+        未配置别名的实例也会出现在结果中（对应空列表）。
+
+        Returns:
+            实例名到其别名列表的映射；无已注册实例时返回空字典。
+        """
+        with self._lock:
+            result: dict[str, list[str]] = {name: [] for name in self._client_registry}
+            for alias, target in self._alias_registry.items():
+                result.setdefault(target, []).append(alias)
+            return result
 
     # endregion
 
@@ -442,7 +545,7 @@ class RdbManager:
             warning 日志提醒，不阻止调用；确权请依赖数据库账号权限。
 
         Args:
-            name: 实例名称，省略时使用 :attr:`DEFAULT_NAME`。
+            name: 实例名或别名，省略时使用 :attr:`DEFAULT_NAME`。
 
         Returns:
             数据库连接对象。
@@ -468,7 +571,7 @@ class RdbManager:
                 ``None`` 表示不做任何转换，保持驱动返回的原始类型。
                 转换先按值的**精确类型**（:func:`type`）匹配，未命中则沿其 MRO 回退查父类，
                 兼容驱动返回的子类型；``None`` 值不参与转换。
-            name: 实例名称，省略时使用 :attr:`DEFAULT_NAME`。
+            name: 实例名或别名，省略时使用 :attr:`DEFAULT_NAME`。
 
         Returns:
             查询结果列表，每个元素是一个字典，键为列名。
@@ -483,7 +586,7 @@ class RdbManager:
         Args:
             sql: SQL 语句字符串。
             params: SQL 参数，用于参数化查询，防止 SQL 注入。
-            name: 实例名称，省略时使用 :attr:`DEFAULT_NAME`。
+            name: 实例名或别名，省略时使用 :attr:`DEFAULT_NAME`。
 
         Returns:
             受影响的行数。
