@@ -10,6 +10,7 @@
 组合方法：bash 步骤以子进程执行并自动收口，其余步骤交回 AI 编排层。
 """
 
+import errno
 import os
 import signal
 import subprocess
@@ -340,8 +341,6 @@ class PlanTaskManager:
             if os.name == "nt":
                 subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True, check=False)
             else:
-                import errno
-
                 try:
                     # POSIX 专属属性，Windows 平台 mypy 无法识别，运行时不会走到
                     os.killpg(os.getpgid(p.pid), signal.SIGKILL)  # type: ignore[attr-defined]

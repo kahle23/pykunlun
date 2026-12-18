@@ -147,7 +147,7 @@ class CliContext(Context):
                 continue
             if token.startswith(flag + "="):
                 # 形如 `flag=X`：等号后即为值
-                v = token[len(flag) + 1:]
+                v = token[len(flag) + 1 :]
                 if v:
                     value = v
                 i += 1
@@ -198,6 +198,4 @@ class CliContext(Context):
 
 # 当前命令行上下文槽位：基于 contextvars 的容器，按线程/asyncio Task 隔离。
 # 执行入口用 cli_context_holder.using(ctx) 设定作用域。
-cli_context_holder: ContextHolder[CliContext] = ContextHolder(
-    f"_{pkginfo.get_own_top_package_name()}_cli_context"
-)
+cli_context_holder: ContextHolder[CliContext] = ContextHolder(f"_{pkginfo.get_own_top_package_name()}_cli_context")

@@ -20,11 +20,10 @@ from importlib.metadata import (
 from pykunlun.util.cacheutil import cached
 
 # 本库顶级包名：用于自身识别（如 python -m pykunlun 场景），避免在多处硬编码 "pykunlun"
-_PACKAGE_NAME = __name__.split('.')[0]
+_PACKAGE_NAME = __name__.split(".")[0]
 
 
 # region ======== 自身 / 调用方包名识别 ========
-
 def get_own_top_package_name() -> str:
     """
     获取本库（pykunlun）的顶级包名。
@@ -74,7 +73,7 @@ def get_caller_top_package_name(skip_packages: list[str] | None = None) -> str:
     # 跳过集合：默认含本库（pykunlun）自身，合并调用方传入的额外库包名
     skip = {_PACKAGE_NAME}
     if skip_packages:
-        skip.update(str(p).split('.')[0] for p in skip_packages)
+        skip.update(str(p).split(".")[0] for p in skip_packages)
     # 记录遍历中最近遇到的"库"包名（非本库），作为找不到外部调用方时的回退值。
     # 例如某上层库调用本函数且整条栈都在该库/pykunlun 内时，回退到该库包名。
     fallback = _PACKAGE_NAME
@@ -83,9 +82,9 @@ def get_caller_top_package_name(skip_packages: list[str] | None = None) -> str:
     frame = inspect.currentframe()
     frame = frame.f_back if frame is not None else None
     while frame is not None:
-        pkg = frame.f_globals.get('__package__')
+        pkg = frame.f_globals.get("__package__")
         if pkg:
-            top = pkg.split('.')[0]
+            top = pkg.split(".")[0]
             # 严格按顶级包名比较，避免前缀误判（如 mylib_ext / mylib2）
             if top not in skip:
                 return str(top)
@@ -99,7 +98,6 @@ def get_caller_top_package_name(skip_packages: list[str] | None = None) -> str:
 
 
 # region ======== 包名 ↔ 分发名转换 ========
-
 @cached(ttl=30 * 60, cacheable=lambda v: v is not None)
 def get_distribution_name(package_name: str) -> str | None:
     """
@@ -134,7 +132,7 @@ def get_distribution_name(package_name: str) -> str | None:
         对应的分发名；包未安装或顶级包映射中没有时返回 ``None``。
         若一个顶级包被多个分发声明（罕见），返回其中任意一个。
     """
-    top = str(package_name).split('.')[0]
+    top = str(package_name).split(".")[0]
     dists = packages_distributions().get(top)
     return dists[0] if dists else None
 
@@ -143,7 +141,6 @@ def get_distribution_name(package_name: str) -> str | None:
 
 
 # region ======== 版本查询 ========
-
 @cached(ttl=30 * 60)
 def get_package_version(name: str) -> str:
     """

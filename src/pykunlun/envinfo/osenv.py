@@ -11,8 +11,8 @@ import os
 import platform
 from collections.abc import Callable
 
-# region ======== 平台信息 ========
 
+# region ======== 平台信息 ========
 def get_os_name() -> str:
     """
     获取操作系统名称（小写）。
@@ -126,9 +126,7 @@ def get_app_home(app_name: str | None = None) -> str:
     return os.path.join(base, app_name)
 
 
-def get_shell_profile_path(
-    resolver: Callable[[str, str], str | None] | None = None
-) -> str | None:
+def get_shell_profile_path(resolver: Callable[[str, str], str | None] | None = None) -> str | None:
     """
     获取当前用户的 shell 配置文件路径。
 

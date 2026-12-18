@@ -73,7 +73,6 @@ class RdbClient(ABC):
     """
 
     # region ======== 构造与配置校验 ========
-
     def __init__(self, cfg: RdbCfg) -> None:
         """
         Args:
@@ -90,8 +89,7 @@ class RdbClient(ABC):
             cfg.db_type = self.db_type
         elif cfg.db_type != self.db_type:
             raise ValueError(
-                f"数据库类型不匹配：配置 db_type={cfg.db_type!r}，"
-                f"实现类 {type(self).__name__} 仅支持 {self.db_type!r}"
+                f"数据库类型不匹配：配置 db_type={cfg.db_type!r}，实现类 {type(self).__name__} 仅支持 {self.db_type!r}"
             )
         # 构造即校验+补全：不同数据库的必填字段与默认值不同，交由各实现判定
         self._validate_and_prepare_cfg()
@@ -113,15 +111,13 @@ class RdbClient(ABC):
         Raises:
             AttributeError: 尝试给实例的 ``db_type`` 赋值，或构造完成后再次给 ``cfg`` 赋值时抛出。
         """
-        if name == 'db_type':
+        if name == "db_type":
             raise AttributeError(
-                f"{type(self).__name__}.db_type 是实现类硬编码的类级常量，"
-                f"代表本类所属的数据库类型，禁止运行时修改。"
+                f"{type(self).__name__}.db_type 是实现类硬编码的类级常量，代表本类所属的数据库类型，禁止运行时修改。"
             )
-        if name == 'cfg' and 'cfg' in self.__dict__:
+        if name == "cfg" and "cfg" in self.__dict__:
             raise AttributeError(
-                f"{type(self).__name__}.cfg 在构造完成后不可替换（绑定配置已经校验），"
-                f"如需变更配置请重新构造实例。"
+                f"{type(self).__name__}.cfg 在构造完成后不可替换（绑定配置已经校验），如需变更配置请重新构造实例。"
             )
         super().__setattr__(name, value)
 
@@ -148,8 +144,7 @@ class RdbClient(ABC):
         """
         cfg = self.cfg
         # 必填字段（网络型核心，无法推导）
-        validation.check_required_fields_not_empty(
-            cfg, ['host', 'username', 'password', 'database'], '数据库配置')
+        validation.check_required_fields_not_empty(cfg, ["host", "username", "password", "database"], "数据库配置")
         # port：必填并校验范围（默认值由子类覆盖时先填）
         port = cfg.port
         if port is None:
@@ -158,10 +153,11 @@ class RdbClient(ABC):
             raise ValueError(f"端口号必须在 1-65535 范围内，当前值: {port}")
         # validation_query：缺失填通用默认
         if not cfg.validation_query:
-            cfg.validation_query = 'SELECT 1'
+            cfg.validation_query = "SELECT 1"
 
-    def _normalize_rows(self, cursor: Any, rows: list[Any],
-                        converters: dict[type[Any], Callable[[Any], Any]] | None = None) -> list[dict[str, Any]]:
+    def _normalize_rows(
+        self, cursor: Any, rows: list[Any], converters: dict[type[Any], Callable[[Any], Any]] | None = None
+    ) -> list[dict[str, Any]]:
         """
         将查询结果行整形为字典列表。
 
@@ -217,14 +213,13 @@ class RdbClient(ABC):
             log.warning("无法获取列名描述，将使用位置索引 field_0, field_1...")
         result: list[dict[str, Any]] = []
         for row in rows:
-            d = dict(zip(cols, row)) if cols else {f'field_{i}': v for i, v in enumerate(row)}
+            d = dict(zip(cols, row)) if cols else {f"field_{i}": v for i, v in enumerate(row)}
             result.append(_convert(d))
         return result
 
     # endregion
 
     # region ======== 驱动钩子与执行接口 ========
-
     #: 本实现类代表的数据库类型标识（如 ``mysql``、``postgresql``、``sqlite``）。
     #:
     #: 由各实现类以**类级常量**形式硬编码提供，标识"本类是哪种数据库的驱动"。
@@ -272,9 +267,9 @@ class RdbClient(ABC):
         Returns:
             连接可用返回 True，否则 False。
         """
-        if hasattr(connection, 'open'):
+        if hasattr(connection, "open"):
             return bool(connection.open)
-        if hasattr(connection, 'closed'):
+        if hasattr(connection, "closed"):
             return not bool(connection.closed)
         return True
 
@@ -296,8 +291,12 @@ class RdbClient(ABC):
         driver = self.get_driver()
         return driver.connect(**self.build_connect_kwargs())
 
-    def query(self, sql: str, params: tuple[Any, ...] | None = None,
-              converters: dict[type[Any], Callable[[Any], Any]] | None = None) -> list[dict[str, Any]]:
+    def query(
+        self,
+        sql: str,
+        params: tuple[Any, ...] | None = None,
+        converters: dict[type[Any], Callable[[Any], Any]] | None = None,
+    ) -> list[dict[str, Any]]:
         """
         执行查询并返回结果（自动管理连接生命周期）。
 

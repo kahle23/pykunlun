@@ -30,7 +30,8 @@ log = logutil.getLogger(__name__)
 
 
 def _iso(dt: datetime | None) -> str | None:
-    """datetime → ISO 字符串（None 直通）。
+    """
+    datetime → ISO 字符串（None 直通）。
 
     Python 3.12 起默认 datetime→SQLite 适配器已弃用，故显式序列化为 ISO 字符串；
     ISO 格式按字典序即为时间序，便于 ``ORDER BY last_used_at``。
@@ -56,7 +57,7 @@ class SqliteMemoryStore(MemoryStore):
         table: 记忆表名（默认 ``ai_memory``）。
     """
 
-    backend_type: ClassVar[str] = 'sqlite'
+    backend_type: ClassVar[str] = "sqlite"
 
     def __init__(
         self,
@@ -65,9 +66,9 @@ class SqliteMemoryStore(MemoryStore):
         owner_group: str | None = None,
         machine: str | None = None,
         agent_name: str | None = None,
-        table: str = 'ai_memory',
+        table: str = "ai_memory",
     ) -> None:
-        if db_path == ':memory:':
+        if db_path == ":memory:":
             raise ValueError(
                 "SqliteMemoryStore 不支持 ':memory:'（connect-per-call 下数据不跨连接留存）；"
                 "请使用文件路径（测试可用 tempfile）"
@@ -104,7 +105,6 @@ class SqliteMemoryStore(MemoryStore):
         return self._table
 
     # region ======== 连接与执行 ========
-
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self._db_path)
         conn.row_factory = sqlite3.Row
@@ -129,8 +129,7 @@ class SqliteMemoryStore(MemoryStore):
 
     # endregion
 
-    # region ======== 建表（幂等）======
-
+    # region ======== 建表（幂等） ========
     def init_store(self) -> None:
         t = self._table
         self._execute(f"""CREATE TABLE IF NOT EXISTS {t} (
@@ -154,26 +153,27 @@ class SqliteMemoryStore(MemoryStore):
             updated_at TEXT
         )""")
         self._migrate()  # 老库补列；新库本就有，幂等。必须在创建索引前（索引依赖新列）
-        self._execute(f'CREATE INDEX IF NOT EXISTS idx_{t}_scope_del ON {t} (scope, is_deleted)')
-        self._execute(f'CREATE INDEX IF NOT EXISTS idx_{t}_scope_cat ON {t} (scope, category)')
-        self._execute(f'CREATE INDEX IF NOT EXISTS idx_{t}_owner_del ON {t} (owner, is_deleted)')
-        self._execute(f'CREATE INDEX IF NOT EXISTS idx_{t}_machine_del ON {t} (machine, is_deleted)')
+        self._execute(f"CREATE INDEX IF NOT EXISTS idx_{t}_scope_del ON {t} (scope, is_deleted)")
+        self._execute(f"CREATE INDEX IF NOT EXISTS idx_{t}_scope_cat ON {t} (scope, category)")
+        self._execute(f"CREATE INDEX IF NOT EXISTS idx_{t}_owner_del ON {t} (owner, is_deleted)")
+        self._execute(f"CREATE INDEX IF NOT EXISTS idx_{t}_machine_del ON {t} (machine, is_deleted)")
         log.info("SqliteMemoryStore 已初始化表 %s (db=%s)", t, self._db_path)
 
     def _migrate(self) -> None:
-        """幂等迁移：补齐老库缺失的 machine/agent_name 列（CREATE TABLE IF NOT EXISTS
-        不会改已存在的表结构，故老库需靠此方法补列）。"""
-        rows = self._query(f'PRAGMA table_info({self._table})')
-        existing = {r['name'] for r in rows}
-        if 'machine' not in existing:
-            self._execute(f'ALTER TABLE {self._table} ADD COLUMN machine TEXT')
-        if 'agent_name' not in existing:
-            self._execute(f'ALTER TABLE {self._table} ADD COLUMN agent_name TEXT')
+        """
+        幂等迁移：补齐老库缺失的 machine/agent_name 列（CREATE TABLE IF NOT EXISTS 不会改已存在的表结构，
+        故老库需靠此方法补列）。
+        """
+        rows = self._query(f"PRAGMA table_info({self._table})")
+        existing = {r["name"] for r in rows}
+        if "machine" not in existing:
+            self._execute(f"ALTER TABLE {self._table} ADD COLUMN machine TEXT")
+        if "agent_name" not in existing:
+            self._execute(f"ALTER TABLE {self._table} ADD COLUMN agent_name TEXT")
 
     # endregion
 
     # region ======== 写操作 ========
-
     def remember(self, record: MemoryRecord, shared_mode: bool = False) -> int:
         now = datetime.now()
         t = self._table
@@ -190,16 +190,30 @@ class SqliteMemoryStore(MemoryStore):
             record.machine = self._machine
         if record.agent_name is None:
             record.agent_name = self._agent_name
-        sql = (f'INSERT INTO {t} (scope, category, title, content, owner, owner_group, '
-               f'machine, agent_name, keywords, source, confidence, pinned, use_count, '
-               f'last_used_at, is_deleted, created_at, updated_at) '
-               f'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+        sql = (
+            f"INSERT INTO {t} (scope, category, title, content, owner, owner_group, "
+            f"machine, agent_name, keywords, source, confidence, pinned, use_count, "
+            f"last_used_at, is_deleted, created_at, updated_at) "
+            f"VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+        )
         params = (
-            record.scope, record.category, record.title, record.content,
-            record.owner, record.owner_group, record.machine, record.agent_name,
-            record.keywords, record.source, record.confidence, record.pinned,
-            record.use_count, _iso(record.last_used_at or now), record.is_deleted,
-            _iso(now), _iso(now),
+            record.scope,
+            record.category,
+            record.title,
+            record.content,
+            record.owner,
+            record.owner_group,
+            record.machine,
+            record.agent_name,
+            record.keywords,
+            record.source,
+            record.confidence,
+            record.pinned,
+            record.use_count,
+            _iso(record.last_used_at or now),
+            record.is_deleted,
+            _iso(now),
+            _iso(now),
         )
         conn = self._connect()
         try:
@@ -216,42 +230,37 @@ class SqliteMemoryStore(MemoryStore):
         allowed = {k: v for k, v in fields.items() if k in UPDATABLE_FIELDS}
         if not allowed:
             return False
-        perm_sql, perm_params = permission_clause(shared_mode, self._owner, '?')
-        set_parts = [f'{k} = ?' for k in allowed]
+        perm_sql, perm_params = permission_clause(shared_mode, self._owner, "?")
+        set_parts = [f"{k} = ?" for k in allowed]
         params: list[Any] = list(allowed.values())
-        set_parts.append('updated_at = ?')
+        set_parts.append("updated_at = ?")
         params.append(_iso(datetime.now()))
         # WHERE id = ? ... {perm_sql}：id 在前、perm 参数在后
         params.append(id)
         params.extend(perm_params)
-        sql = (f'UPDATE {self._table} SET {", ".join(set_parts)} '
-               f'WHERE id = ? AND is_deleted = 0 AND {perm_sql}')
+        sql = f"UPDATE {self._table} SET {', '.join(set_parts)} WHERE id = ? AND is_deleted = 0 AND {perm_sql}"
         return self._execute(sql, tuple(params)) > 0
 
     def forget(self, id: int, shared_mode: bool = False) -> bool:
-        perm_sql, perm_params = permission_clause(shared_mode, self._owner, '?')
+        perm_sql, perm_params = permission_clause(shared_mode, self._owner, "?")
         params: list[Any] = [_iso(datetime.now()), id]
         params.extend(perm_params)
-        sql = (f'UPDATE {self._table} SET is_deleted = 1, updated_at = ? '
-               f'WHERE id = ? AND is_deleted = 0 AND {perm_sql}')
+        sql = f"UPDATE {self._table} SET is_deleted = 1, updated_at = ? WHERE id = ? AND is_deleted = 0 AND {perm_sql}"
         return self._execute(sql, tuple(params)) > 0
 
     def touch(self, id: int) -> None:
         # recall 命中副作用：仅对已召回（即可见）的 id 累加，不做鉴权
-        sql = (f'UPDATE {self._table} SET use_count = use_count + 1, last_used_at = ? '
-               f'WHERE id = ?')
+        sql = f"UPDATE {self._table} SET use_count = use_count + 1, last_used_at = ? WHERE id = ?"
         self._execute(sql, (_iso(datetime.now()), id))
 
     # endregion
 
     # region ======== 读操作 ========
-
     def get(self, id: int, shared_mode: bool = False) -> MemoryRecord | None:
-        vis_sql, vis_params = visibility_clause(shared_mode, self._owner, '?')
+        vis_sql, vis_params = visibility_clause(shared_mode, self._owner, "?")
         params: list[Any] = [id]
         params.extend(vis_params)
-        sql = (f'SELECT * FROM {self._table} '
-               f'WHERE id = ? AND is_deleted = 0 AND {vis_sql}')
+        sql = f"SELECT * FROM {self._table} WHERE id = ? AND is_deleted = 0 AND {vis_sql}"
         rows = self._query(sql, tuple(params))
         return MemoryRecord.from_dict(rows[0]) if rows else None
 
@@ -263,28 +272,28 @@ class SqliteMemoryStore(MemoryStore):
         shared_mode: bool = False,
         machine_bound: bool = False,
     ) -> list[MemoryRecord]:
-        vis_sql, vis_params = visibility_clause(shared_mode, self._owner, '?')
+        vis_sql, vis_params = visibility_clause(shared_mode, self._owner, "?")
         params: list[Any] = [scope, title]
         params.extend(vis_params)
-        where = f'scope = ? AND title = ? AND {vis_sql}'
+        where = f"scope = ? AND title = ? AND {vis_sql}"
         # machine_bound 且当前有 machine 绑定时，追加本机隔离条件（self._machine 为空则退化忽略）
         if machine_bound and self._machine:
-            where += ' AND machine = ?'
+            where += " AND machine = ?"
             params.append(self._machine)
         if not include_deleted:
-            where += ' AND is_deleted = 0'
-        rows = self._query(f'SELECT * FROM {self._table} WHERE {where}', tuple(params))
+            where += " AND is_deleted = 0"
+        rows = self._query(f"SELECT * FROM {self._table} WHERE {where}", tuple(params))
         return [MemoryRecord.from_dict(r) for r in rows]
 
     def count(self, include_deleted: bool = False, shared_mode: bool = False) -> int:
-        vis_sql, vis_params = visibility_clause(shared_mode, self._owner, '?')
+        vis_sql, vis_params = visibility_clause(shared_mode, self._owner, "?")
         params: list[Any] = list(vis_params)
         clauses = [vis_sql]
         if not include_deleted:
-            clauses.append('is_deleted = 0')
-        where = ' AND '.join(clauses)
-        rows = self._query(f'SELECT COUNT(*) AS cnt FROM {self._table} WHERE {where}', tuple(params))
-        return int(rows[0]['cnt']) if rows else 0
+            clauses.append("is_deleted = 0")
+        where = " AND ".join(clauses)
+        rows = self._query(f"SELECT COUNT(*) AS cnt FROM {self._table} WHERE {where}", tuple(params))
+        return int(rows[0]["cnt"]) if rows else 0
 
     def recall(
         self,
@@ -295,7 +304,9 @@ class SqliteMemoryStore(MemoryStore):
         include_deleted: bool = False,
         shared_mode: bool = False,
     ) -> list[dict[str, Any]]:
-        """模糊检索（参数化 ``?``，多关键词多字段加权，按角色过滤可见范围）。"""
+        """
+        模糊检索（参数化 ``?``，多关键词多字段加权，按角色过滤可见范围）。
+        """
         tokens = tokenize_query(query)
         params: list[Any] = []
 
@@ -303,42 +314,44 @@ class SqliteMemoryStore(MemoryStore):
             score_terms: list[str] = []
             for tk in tokens:
                 score_terms.append(
-                    '(CASE WHEN title LIKE ? THEN 3 ELSE 0 END'
-                    ' + CASE WHEN keywords LIKE ? THEN 2 ELSE 0 END'
-                    ' + CASE WHEN content LIKE ? THEN 1 ELSE 0 END)'
+                    "(CASE WHEN title LIKE ? THEN 3 ELSE 0 END"
+                    " + CASE WHEN keywords LIKE ? THEN 2 ELSE 0 END"
+                    " + CASE WHEN content LIKE ? THEN 1 ELSE 0 END)"
                 )
-                like = f'%{tk}%'
+                like = f"%{tk}%"
                 params.extend([like, like, like])
-            score_expr = '(' + ' + '.join(score_terms) + ')'
+            score_expr = "(" + " + ".join(score_terms) + ")"
         else:
-            score_expr = '0'
+            score_expr = "0"
 
         where_parts: list[str] = []
         if tokens:
             or_groups: list[str] = []
             for tk in tokens:
-                or_groups.append('(title LIKE ? OR keywords LIKE ? OR content LIKE ?)')
-                like = f'%{tk}%'
+                or_groups.append("(title LIKE ? OR keywords LIKE ? OR content LIKE ?)")
+                like = f"%{tk}%"
                 params.extend([like, like, like])
-            where_parts.append('(' + ' OR '.join(or_groups) + ')')
+            where_parts.append("(" + " OR ".join(or_groups) + ")")
         if not include_deleted:
-            where_parts.append('is_deleted = 0')
+            where_parts.append("is_deleted = 0")
         # 可见性（按角色）
-        vis_sql, vis_params = visibility_clause(shared_mode, self._owner, '?')
+        vis_sql, vis_params = visibility_clause(shared_mode, self._owner, "?")
         where_parts.append(vis_sql)
         params.extend(vis_params)
         if scope is not None:
-            where_parts.append('scope = ?')
+            where_parts.append("scope = ?")
             params.append(scope)
         if category is not None:
-            where_parts.append('category = ?')
+            where_parts.append("category = ?")
             params.append(category)
-        where_clause = ' AND '.join(where_parts)
+        where_clause = " AND ".join(where_parts)
 
-        sql = (f'SELECT *, {score_expr} AS _score FROM {self._table}'
-               f' WHERE {where_clause}'
-               f' ORDER BY pinned DESC, _score DESC, last_used_at DESC'
-               f' LIMIT ?')
+        sql = (
+            f"SELECT *, {score_expr} AS _score FROM {self._table}"
+            f" WHERE {where_clause}"
+            f" ORDER BY pinned DESC, _score DESC, last_used_at DESC"
+            f" LIMIT ?"
+        )
         params.append(limit)
         return self._query(sql, tuple(params))
 

@@ -15,8 +15,7 @@ from pykunlun.util import logutil, maskutil
 log = logutil.getLogger(__name__)
 
 
-def log_command(cmd: list[str], env: dict[str, str] | None = None,
-                logger: logging.Logger | None = None) -> None:
+def log_command(cmd: list[str], env: dict[str, str] | None = None, logger: logging.Logger | None = None) -> None:
     """
     打印脱敏后的命令与环境变量（用于 verbose 模式）。
 

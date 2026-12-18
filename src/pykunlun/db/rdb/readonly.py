@@ -58,32 +58,42 @@ class RdbReadOnlyClient(RdbClient):
     """
 
     # region ======== 类级常量与实例属性 ========
-
     #: 默认禁止的 SQL 首动词集合（DML 写 / DDL / DCL / 过程调用 / 数据加载）。
     #: 构造时未显式传入 ``forbidden_verbs`` 时采用此默认值。
-    DEFAULT_FORBIDDEN_VERBS: frozenset[str] = frozenset({
-        'INSERT', 'UPDATE', 'DELETE', 'REPLACE', 'MERGE',            # DML 写
-        'CREATE', 'ALTER', 'DROP', 'TRUNCATE', 'RENAME',             # DDL
-        'GRANT', 'REVOKE',                                           # DCL
-        'CALL', 'EXEC', 'EXECUTE', 'LOAD',                           # 过程调用 / 数据加载
-    })
+    DEFAULT_FORBIDDEN_VERBS: frozenset[str] = frozenset(
+        {
+            "INSERT",
+            "UPDATE",
+            "DELETE",
+            "REPLACE",
+            "MERGE",  # DML 写
+            "CREATE",
+            "ALTER",
+            "DROP",
+            "TRUNCATE",
+            "RENAME",  # DDL
+            "GRANT",
+            "REVOKE",  # DCL
+            "CALL",
+            "EXEC",
+            "EXECUTE",
+            "LOAD",  # 过程调用 / 数据加载
+        }
+    )
 
     #: 预编译正则：剥离 SQL 前导空白与注释（``-- 行注释``、``/* 块注释 */``），捕获首个动词。
     #: 供 :meth:`_extract_first_sql_verb` 解析 SQL 首动词做只读拦截比对。
-    _SQL_FIRST_VERB_RE = re.compile(r'^\s*(?:(?:--[^\n]*|/\*.*?\*/)\s*)*([A-Za-z]+)', re.DOTALL)
+    _SQL_FIRST_VERB_RE = re.compile(r"^\s*(?:(?:--[^\n]*|/\*.*?\*/)\s*)*([A-Za-z]+)", re.DOTALL)
 
     #: 被包裹的真实客户端（类级类型标注，供静态检查；实例由 __init__ 写入）。
     _inner: RdbClient
 
     #: 当前实例生效的禁止动词集合（实例属性，构造时确定）。
     _forbidden_verbs: frozenset[str]
-
     # endregion
 
     # region ======== 构造与属性转发 ========
-
-    def __init__(self, inner: RdbClient,
-                 forbidden_verbs: Iterable[str] | None = None) -> None:
+    def __init__(self, inner: RdbClient, forbidden_verbs: Iterable[str] | None = None) -> None:
         """
         Args:
             inner: 被包裹的真实 :class:`RdbClient`（已完成配置校验与初始化）。
@@ -96,12 +106,12 @@ class RdbReadOnlyClient(RdbClient):
             （其拦 ``db_type``），并确保 ``_inner`` 在任何 :meth:`__getattr__` 触发前就已就位，
             避免代理转发时的属性查找递归。
         """
-        object.__setattr__(self, '_inner', inner)
+        object.__setattr__(self, "_inner", inner)
         if forbidden_verbs is None:
             verbs = self.DEFAULT_FORBIDDEN_VERBS
         else:
             verbs = frozenset(v.upper() for v in forbidden_verbs)
-        object.__setattr__(self, '_forbidden_verbs', verbs)
+        object.__setattr__(self, "_forbidden_verbs", verbs)
 
     def __getattr__(self, name: str) -> Any:
         """
@@ -123,7 +133,6 @@ class RdbReadOnlyClient(RdbClient):
     # endregion
 
     # region ======== SQL 动词解析与写拦截（内部工具） ========
-
     @classmethod
     def _extract_first_sql_verb(cls, sql: str) -> str:
         """
@@ -133,9 +142,9 @@ class RdbReadOnlyClient(RdbClient):
         取首个连续字母序列作为动词；无法识别（空串、首字符非字母等）时返回空串。
         """
         if not sql:
-            return ''
+            return ""
         m = cls._SQL_FIRST_VERB_RE.match(sql)
-        return m.group(1).upper() if m else ''
+        return m.group(1).upper() if m else ""
 
     def _reject_write_sql(self, sql: str) -> None:
         """
@@ -149,31 +158,30 @@ class RdbReadOnlyClient(RdbClient):
         """
         verb = self._extract_first_sql_verb(sql)
         if verb in self._forbidden_verbs:
-            raise ValueError(
-                f"当前为只读客户端（read_only=True），禁止执行写操作："
-                f"{verb}（SQL: {sql.strip()[:80]!r}）"
-            )
+            raise ValueError(f"当前为只读客户端（read_only=True），禁止执行写操作：{verb}（SQL: {sql.strip()[:80]!r}）")
 
     # endregion
 
     # region ======== 透传：核心标识/配置 ========
-
     # db_type 不再显式定义：基类现为 ClassVar 裸声明（无值），实例访问经
     # __getattr__ 转发到内层客户端的 db_type，语义与原透传 property 等价，
     # 且不与基类的类级声明形态冲突。
 
     def get_driver(self) -> ModuleType:
-        """透传内层客户端的驱动模块（满足基类抽象方法）。"""
+        """
+        透传内层客户端的驱动模块（满足基类抽象方法）。
+        """
         return self._inner.get_driver()
 
     def build_connect_kwargs(self) -> dict[str, Any]:
-        """透传内层客户端的连接参数（满足基类抽象方法）。"""
+        """
+        透传内层客户端的连接参数（满足基类抽象方法）。
+        """
         return self._inner.build_connect_kwargs()
 
     # endregion
 
     # region ======== 拦截 + 转发：执行接口 ========
-
     def get_forbidden_verbs(self) -> frozenset[str]:
         """
         获取当前实例生效的禁止 SQL 首动词集合。
@@ -186,8 +194,12 @@ class RdbReadOnlyClient(RdbClient):
         """
         return self._forbidden_verbs
 
-    def query(self, sql: str, params: tuple[Any, ...] | None = None,
-              converters: dict[type[Any], Callable[[Any], Any]] | None = None) -> list[dict[str, Any]]:
+    def query(
+        self,
+        sql: str,
+        params: tuple[Any, ...] | None = None,
+        converters: dict[type[Any], Callable[[Any], Any]] | None = None,
+    ) -> list[dict[str, Any]]:
         """
         只读查询（拦截写操作后转发给内层客户端）。
 
@@ -216,7 +228,9 @@ class RdbReadOnlyClient(RdbClient):
         )
 
     def close(self) -> None:
-        """转发至内层 :meth:`~RdbClient.close`，释放底层资源（如连接池）。"""
+        """
+        转发至内层 :meth:`~RdbClient.close`，释放底层资源（如连接池）。
+        """
         self._inner.close()
 
     # endregion

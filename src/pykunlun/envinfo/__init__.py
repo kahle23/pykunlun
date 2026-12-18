@@ -13,7 +13,7 @@
 from . import osenv, pkginfo, pyinfo
 
 __all__ = [
-    'osenv',
-    'pkginfo',
-    'pyinfo',
+    "osenv",
+    "pkginfo",
+    "pyinfo",
 ]

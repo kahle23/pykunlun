@@ -7,7 +7,6 @@
 具体上下文形态（如命令行的 :class:`~pykunlun.cli.CliContext`）由上层模块
 （如 :mod:`pykunlun.cli`）继承实现。
 """
-from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import MutableMapping

@@ -25,15 +25,15 @@ from .memory import (
 from .memory_builtin import SqliteMemoryStore
 
 __all__ = [
-    'PATH_LIKE_CATEGORIES',
-    'UPDATABLE_FIELDS',
-    'VALID_CATEGORIES',
-    'VALID_SOURCES',
-    'MemoryManager',
-    'MemoryRecord',
-    'MemoryStore',
-    'SqliteMemoryStore',
-    'permission_clause',
-    'tokenize_query',
-    'visibility_clause',
+    "PATH_LIKE_CATEGORIES",
+    "UPDATABLE_FIELDS",
+    "VALID_CATEGORIES",
+    "VALID_SOURCES",
+    "MemoryManager",
+    "MemoryRecord",
+    "MemoryStore",
+    "SqliteMemoryStore",
+    "permission_clause",
+    "tokenize_query",
+    "visibility_clause",
 ]

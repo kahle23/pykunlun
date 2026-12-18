@@ -14,7 +14,7 @@ from .atom import Registry
 from .base import ConfigLoader, RegistryManager
 
 __all__ = [
-    'ConfigLoader',
-    'Registry',
-    'RegistryManager',
+    "ConfigLoader",
+    "Registry",
+    "RegistryManager",
 ]

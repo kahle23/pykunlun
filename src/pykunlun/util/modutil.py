@@ -46,7 +46,7 @@ def import_module(module_name: str, install_name: str | None = None) -> ModuleTy
     except ModuleNotFoundError as e:
         # e.name 是缺失的模块名。缺的若不是要导入的模块本身（或其顶级包），
         # 说明是它内部的依赖没装——重装它无济于事，原样抛出
-        if e.name not in (module_name, module_name.partition('.')[0]):
+        if e.name not in (module_name, module_name.partition(".")[0]):
             raise
         log.warning("模块 %s 未安装，开始安装 %s", module_name, install_name)
 

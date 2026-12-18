@@ -11,20 +11,20 @@ import pytest
 from pykunlun.context import Context
 
 
-def test_abstract_cannot_instantiate():
+def test_abstract_cannot_instantiate() -> None:
     with pytest.raises(TypeError):
         Context()  # type: ignore[abstract]
 
 
-def test_subclass_with_get_storage_usable():
+def test_subclass_with_get_storage_usable() -> None:
     # 实现唯一抽象方法 get_storage 即可实例化使用
     class MyContext(Context):
-        def __init__(self):
+        def __init__(self) -> None:
             self._storage: dict[str, object] = {}
 
         def get_storage(self) -> MutableMapping[str, object]:
             return self._storage
 
     ctx = MyContext()
-    ctx.get_storage()['key'] = 'value'
-    assert ctx.get_storage() == {'key': 'value'}
+    ctx.get_storage()["key"] = "value"
+    assert ctx.get_storage() == {"key": "value"}

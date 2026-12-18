@@ -361,8 +361,8 @@ class PlanTaskService(ABC):
     @abstractmethod
     def verify_task(self, task_id: int, fix: bool = False) -> list[dict[str, Any]]:
         """
-        一致性对账（防篡改审计）：以事件流水与 run 记录为真相源，核对步骤/任务当前
-        状态的一致性，识别被绕过状态机直接改库造成的异常（如批量伪造 succeeded）。
+        一致性对账（防篡改审计）：以事件流水与 run 记录为真相源，
+        核对步骤/任务当前状态的一致性，识别被绕过状态机直接改库造成的异常（如批量伪造 succeeded）。
 
         规则（每处异常一条发现）::
 

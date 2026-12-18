@@ -38,13 +38,12 @@ from typing import Any, Generic, TypeVar, cast
 
 #: 缓存的键类型参数。子类/实现通过 ``Cache[str, User]`` 等声明自己接受的键类型；
 #: 在 :class:`CacheManager` 注册表边界擦除为 ``Cache[Any, Any]``（等同 Java 的 ``Cache<?,?>``）。
-K = TypeVar('K')
+K = TypeVar("K")
 #: 缓存的值类型参数。同 :data:`K`，绑定 ``get`` 的返回与 ``put`` 的入参。
-V = TypeVar('V')
+V = TypeVar("V")
 
 
 # region ======== 缓存抽象基类 ========
-
 class Cache(ABC, Generic[K, V]):
     """
     缓存抽象基类（泛型 ``Cache[K, V]``）。
@@ -87,7 +86,7 @@ class Cache(ABC, Generic[K, V]):
         """
         返回开发调试用的对象字符串表示（含类名与缓存名）。
         """
-        return f'<{type(self).__name__} name={self.name!r}>'
+        return f"<{type(self).__name__} name={self.name!r}>"
 
     @abstractmethod
     def get(self, key: K, default: V | None = None) -> V | None:
@@ -156,11 +155,9 @@ class Cache(ABC, Generic[K, V]):
         """
         raise NotImplementedError
 
-    def compute_if_absent(self, key: K, loader: Callable[[K], V],
-                    ttl: float | None = None) -> V:
+    def compute_if_absent(self, key: K, loader: Callable[[K], V], ttl: float | None = None) -> V:
         """
-        compute-if-absent：未命中（含过期）时调用 *loader* 计算值、回填缓存后返回；
-        命中则直接返回缓存值。
+        compute-if-absent：未命中（含过期）时调用 *loader* 计算值、回填缓存后返回；命中则直接返回缓存值。
 
         用哨兵调 :meth:`get` 以正确区分"未命中"与"缓存了 ``None``"两种情况——即便 loader
         合法返回 ``None``，下次调用也不会重复执行 loader。
@@ -195,11 +192,11 @@ class Cache(ABC, Generic[K, V]):
         """
         return {}
 
+
 # endregion
 
 
 # region ======== 内置实现：纯内存缓存 ========
-
 class MemoryCache(Cache[K, V]):
     """
     纯内存缓存实现（``OrderedDict`` + ``RLock``，线程安全）。
@@ -220,9 +217,7 @@ class MemoryCache(Cache[K, V]):
     在锁外执行（避免死锁），代价是并发下可能重复执行 loader。
     """
 
-    def __init__(self, name: str | None = None,
-                 maxsize: int | None = None,
-                 default_ttl: float | None = None) -> None:
+    def __init__(self, name: str | None = None, maxsize: int | None = None, default_ttl: float | None = None) -> None:
         """
         Args:
             name: 缓存名（注册到 :class:`CacheManager` 的键）；为空抛错。
@@ -247,7 +242,7 @@ class MemoryCache(Cache[K, V]):
         self._hits = 0
         self._misses = 0
         self._evictions = 0  # 因 maxsize 被淘汰
-        self._expired = 0    # 因 TTL 过期被清理
+        self._expired = 0  # 因 TTL 过期被清理
 
     @staticmethod
     def _now() -> float:
@@ -255,7 +250,9 @@ class MemoryCache(Cache[K, V]):
         return time.monotonic()
 
     def _expire_at_of(self, ttl: float | None) -> float | None:
-        """根据 put 入参 ttl 计算过期时间戳；返回 None 表示永久。"""
+        """
+        根据 put 入参 ttl 计算过期时间戳；返回 None 表示永久。
+        """
         # ttl=None 沿用默认；0 / None / False 视为永久；正数为该秒数
         effective = self._default_ttl if ttl is None else ttl
         return (self._now() + effective) if effective else None
@@ -276,17 +273,16 @@ class MemoryCache(Cache[K, V]):
             # 命中：维护 LRU 顺序
             self._store.move_to_end(key)
             self._hits += 1
-            return cast('V | None', value)
+            return cast("V | None", value)
 
     def put(self, key: K, value: V, ttl: float | None = None) -> V | None:
         with self._lock:
             old = self._store.get(key)
-            old_value = cast('V | None', old[0]) if old is not None else None
+            old_value = cast("V | None", old[0]) if old is not None else None
             self._store[key] = (value, self._expire_at_of(ttl))
             self._store.move_to_end(key)  # 写入也算访问，置于最新端
             # 容量淘汰（仅当新增 key 时触发；覆盖不增量）
-            if (old is None and self._maxsize is not None
-                    and len(self._store) > self._maxsize):
+            if old is None and self._maxsize is not None and len(self._store) > self._maxsize:
                 self._store.popitem(last=False)  # 淘汰最久未访问
                 self._evictions += 1
             return old_value
@@ -294,7 +290,7 @@ class MemoryCache(Cache[K, V]):
     def remove(self, key: K) -> V | None:
         with self._lock:
             entry = self._store.pop(key, None)
-            return cast('V | None', entry[0]) if entry is not None else None
+            return cast("V | None", entry[0]) if entry is not None else None
 
     def contains_key(self, key: K) -> bool:
         with self._lock:
@@ -319,18 +315,18 @@ class MemoryCache(Cache[K, V]):
     def stats(self) -> dict[str, Any]:
         with self._lock:
             return {
-                'hits': self._hits,
-                'misses': self._misses,
-                'evictions': self._evictions,
-                'expired': self._expired,
-                'size': len(self._store),
+                "hits": self._hits,
+                "misses": self._misses,
+                "evictions": self._evictions,
+                "expired": self._expired,
+                "size": len(self._store),
             }
+
 
 # endregion
 
 
 # region ======== 命名缓存注册表 ========
-
 class CacheManager:
     """
     命名缓存注册表：按名登记 :class:`Cache` 实例，集中取用与统一清空。
@@ -347,7 +343,9 @@ class CacheManager:
         self._lock = threading.RLock()
 
     def _resolve_name(self, name: str) -> str:
-        """校验并规范化缓存名：去除前后空格，且不能为空。"""
+        """
+        校验并规范化缓存名：去除前后空格，且不能为空。
+        """
         stripped = name.strip()
         if not stripped:
             raise ValueError("缓存名 name 不能为空")
@@ -395,13 +393,17 @@ class CacheManager:
             return self._caches.get(key)
 
     def has_cache(self, name: str) -> bool:
-        """判断缓存是否已注册。"""
+        """
+        判断缓存是否已注册。
+        """
         key = self._resolve_name(name)
         with self._lock:
             return key in self._caches
 
     def get_cache_names(self) -> list[str]:
-        """列出已注册缓存名（按名称升序）。"""
+        """
+        列出已注册缓存名（按名称升序）。
+        """
         with self._lock:
             return sorted(self._caches.keys())
 
@@ -415,5 +417,6 @@ class CacheManager:
             caches = list(self._caches.values())
         for c in caches:
             c.clear()
+
 
 # endregion

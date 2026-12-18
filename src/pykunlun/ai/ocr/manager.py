@@ -8,7 +8,7 @@ OCR 引擎管理器（双层注册表：engine 类 + engine 实例）。
 
 import threading
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, Union
+from typing import TYPE_CHECKING, Any
 
 from pykunlun.util import logutil
 
@@ -69,11 +69,10 @@ class OcrManager:
     """
 
     # region ======== 构造 ========
-
     #: 默认实例名称
     DEFAULT_NAME: str = "default"
 
-    def __init__(self, config_loader: Callable[['OcrManager', str], None] | None = None) -> None:
+    def __init__(self, config_loader: Callable[["OcrManager", str], None] | None = None) -> None:
         """
         Args:
             config_loader: 配置加载器，当 :meth:`get_engine` 按名称查找失败时调用。
@@ -91,8 +90,7 @@ class OcrManager:
     # endregion
 
     # region ======== getter ========
-
-    def get_config_loader(self) -> Callable[['OcrManager', str], None] | None:
+    def get_config_loader(self) -> Callable[["OcrManager", str], None] | None:
         """
         获取配置加载器。
 
@@ -104,7 +102,6 @@ class OcrManager:
     # endregion
 
     # region ======== 类注册表（engine_type -> OcrEngine 子类） ========
-
     def _create_engine_from_cfg(self, cfg: OcrCfg) -> OcrEngine:
         """
         按 ``cfg.engine_type`` 从类注册表取出实现类并实例化（内部工具）。
@@ -120,7 +117,7 @@ class OcrManager:
             ValueError: ``cfg.engine_type`` 为空、或该类型未注册时抛出。
         """
         engine_type = cfg.engine_type
-        key = engine_type.lower() if engine_type else ''
+        key = engine_type.lower() if engine_type else ""
         with self._lock:
             engine_cls = self._class_registry.get(key)
             if engine_cls is None:
@@ -146,16 +143,10 @@ class OcrManager:
             ValueError: 类的 :attr:`~OcrEngine.engine_type` 为空时抛出。
         """
         if not (isinstance(engine_cls, type) and issubclass(engine_cls, OcrEngine)):
-            raise TypeError(
-                f"register_engine_class 仅接受 OcrEngine 的子类，"
-                f"收到: {engine_cls!r}"
-            )
-        engine_type = getattr(engine_cls, 'engine_type', None)
+            raise TypeError(f"register_engine_class 仅接受 OcrEngine 的子类，收到: {engine_cls!r}")
+        engine_type = getattr(engine_cls, "engine_type", None)
         if not isinstance(engine_type, str) or not engine_type:
-            raise ValueError(
-                f"{engine_cls.__name__}.engine_type 必须是非空字符串，"
-                f"当前值: {engine_type!r}"
-            )
+            raise ValueError(f"{engine_cls.__name__}.engine_type 必须是非空字符串，当前值: {engine_type!r}")
         key = engine_type.lower()
         with self._lock:
             self._class_registry[key] = engine_cls
@@ -218,9 +209,10 @@ class OcrManager:
     # endregion
 
     # region ======== 实例注册表（name -> OcrEngine 实例） ========
-
     def _resolve_name(self, name: str | None) -> str:
-        """将名称解析为注册表键：为空时回落到 :attr:`DEFAULT_NAME`。"""
+        """
+        将名称解析为注册表键：为空时回落到 :attr:`DEFAULT_NAME`。
+        """
         return name if name else self.DEFAULT_NAME
 
     def register_engine(self, name: str, engine: OcrEngine | OcrCfg) -> None:
@@ -290,10 +282,7 @@ class OcrManager:
                 engine = self._engine_registry.get(key)
             if engine is None:
                 registered = ", ".join(self._engine_registry.keys()) or "（无）"
-                raise ValueError(
-                    f"未找到实例 '{key}'，已注册的实例: {registered}；"
-                    f"请先通过 register_engine() 注册"
-                )
+                raise ValueError(f"未找到实例 '{key}'，已注册的实例: {registered}；请先通过 register_engine() 注册")
             return engine
 
     def get_registered_engine_names(self) -> list[str]:
@@ -309,8 +298,7 @@ class OcrManager:
     # endregion
 
     # region ======== 识别便捷方法（透传 OcrEngine） ========
-
-    def recognize(self, image: Union[str, 'npt.NDArray[Any]'], name: str | None = None) -> str:
+    def recognize(self, image: "str | npt.NDArray[Any]", name: str | None = None) -> str:
         """
         识别图片中的文字，返回纯文本（透传 :meth:`OcrEngine.recognize`）。
 
@@ -323,9 +311,7 @@ class OcrManager:
         """
         return self.get_engine(name).recognize(image)
 
-    def recognize_with_details(
-        self, image: Union[str, 'npt.NDArray[Any]'], name: str | None = None
-    ) -> list[OcrResult]:
+    def recognize_with_details(self, image: "str | npt.NDArray[Any]", name: str | None = None) -> list[OcrResult]:
         """
         识别图片中的文字，返回含位置与置信度的详细结果（透传 :meth:`OcrEngine.recognize_with_details`）。
 
@@ -340,12 +326,12 @@ class OcrManager:
 
     def recognize_and_draw(
         self,
-        image: Union[str, 'npt.NDArray[Any]'],
+        image: "str | npt.NDArray[Any]",
         color: tuple[int, int, int] = (0, 255, 0),
         thickness: int | None = None,
         output_path: str | None = None,
         name: str | None = None,
-    ) -> 'npt.NDArray[Any]':
+    ) -> "npt.NDArray[Any]":
         """
         识别图片中的文字，并在图片上绘制边界框与文本标签（透传 :meth:`OcrEngine.recognize_and_draw`）。
 

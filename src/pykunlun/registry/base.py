@@ -59,7 +59,7 @@ from typing import Any, ClassVar, Generic, TypeVar, cast
 
 from .atom import Registry, TItem
 
-TCfg = TypeVar('TCfg')
+TCfg = TypeVar("TCfg")
 
 #: 配置加载器签名：实例按名未命中时被调用 ``(manager, name) -> None``，
 #: 由 loader 自行决定加载策略（一次性加载、按需加载等）；加载后管理器重试查找一次。
@@ -70,15 +70,15 @@ TCfg = TypeVar('TCfg')
 #: 未注册成功下次再调、注销后再取重调（"卸载后重载新配置"的更新通路依赖于此）。
 #: 故幂等与线程安全由 loader 自行保证；需防重复创建昂贵资源（如连接池）时，
 #: loader 内自行实现并发去重（single-flight）。
-ConfigLoader = Callable[['RegistryManager[Any, Any]', str], None]
+ConfigLoader = Callable[["RegistryManager[Any, Any]", str], None]
 
 #: 子类必须声明的词汇常量名（缺失或为空在类定义时即报 TypeError）
 _REQUIRED_VOCAB: tuple[str, ...] = (
-    'TYPE_ATTR',
-    'ITEM_BASE',
-    'CFG_CLS',
-    'REGISTER_CLASS_METHOD_NAME',
-    'REGISTER_INSTANCE_METHOD_NAME',
+    "TYPE_ATTR",
+    "ITEM_BASE",
+    "CFG_CLS",
+    "REGISTER_CLASS_METHOD_NAME",
+    "REGISTER_INSTANCE_METHOD_NAME",
 )
 
 
@@ -102,7 +102,7 @@ class RegistryManager(Generic[TItem, TCfg]):
     """
 
     #: 默认实例名称（实例方法省略 ``name`` 参数时回落于此）
-    DEFAULT_INSTANCE_NAME: ClassVar[str] = 'default'
+    DEFAULT_INSTANCE_NAME: ClassVar[str] = "default"
 
     # ---- 词汇常量（子类必须声明，缺失/为空在类定义时即报 TypeError）----
     # 类型只能标到 type[Any]：typing 规范禁止 ClassVar 引用类自身类型变量（TItem/TCfg），
@@ -150,6 +150,7 @@ class RegistryManager(Generic[TItem, TCfg]):
         self._class_registry: Registry[type[TItem]] = Registry(fold_case=True, lock=self._lock)
         # 实例注册表：name（保留大小写）-> 实例
         self._instance_registry: Registry[TItem] = Registry(fold_case=False, lock=self._lock)
+
     # endregion
 
     # region ======== getter ========
@@ -161,6 +162,7 @@ class RegistryManager(Generic[TItem, TCfg]):
             配置加载器 callable，未设置时返回 ``None``。
         """
         return self._config_loader
+
     # endregion
 
     # region ======== 类注册表（type_attr -> 实现类） ========
@@ -180,15 +182,11 @@ class RegistryManager(Generic[TItem, TCfg]):
         """
         if not (isinstance(item_cls, type) and issubclass(item_cls, self.ITEM_BASE)):
             raise TypeError(
-                f"{self.REGISTER_CLASS_METHOD_NAME} 仅接受 {self.ITEM_BASE.__name__} 的子类，"
-                f"收到: {item_cls!r}"
+                f"{self.REGISTER_CLASS_METHOD_NAME} 仅接受 {self.ITEM_BASE.__name__} 的子类，收到: {item_cls!r}"
             )
         type_key = getattr(item_cls, self.TYPE_ATTR, None)
         if not isinstance(type_key, str) or not type_key:
-            raise ValueError(
-                f"{item_cls.__name__}.{self.TYPE_ATTR} 必须是非空字符串，"
-                f"当前值: {type_key!r}"
-            )
+            raise ValueError(f"{item_cls.__name__}.{self.TYPE_ATTR} 必须是非空字符串，当前值: {type_key!r}")
         self._class_registry.register(type_key, item_cls, replace=replace)
 
     def unregister_class(self, type_key: str) -> bool:
@@ -219,7 +217,7 @@ class RegistryManager(Generic[TItem, TCfg]):
             raise ValueError(f"{self.TYPE_ATTR} 不能为空")
         item_cls = self._class_registry.get(type_key)
         if item_cls is None:
-            registered = ', '.join(self._class_registry.keys()) or '（无）'
+            registered = ", ".join(self._class_registry.keys()) or "（无）"
             raise ValueError(
                 f"未找到 {self.TYPE_ATTR}={type_key!r} 对应的 {self.ITEM_BASE.__name__} 实现类，"
                 f"已注册的类型: {registered}；"
@@ -258,6 +256,7 @@ class RegistryManager(Generic[TItem, TCfg]):
         # type[TItem] 经未绑定类型变量间接调用：构造签名对检查器不可见；
         # 此处是工厂化创建的唯一出口，定向豁免
         return self._wrap_item(item_cls(cfg))  # type: ignore[call-arg]  # pyright: ignore[reportCallIssue]
+
     # endregion
 
     # region ======== 实例注册表（name -> 实例） ========
@@ -340,10 +339,9 @@ class RegistryManager(Generic[TItem, TCfg]):
             self._config_loader(self, key)
             item = self._instance_registry.get(key)
         if item is None:
-            registered = ', '.join(self._instance_registry.keys()) or '（无）'
+            registered = ", ".join(self._instance_registry.keys()) or "（无）"
             raise ValueError(
-                f"未找到实例 '{key}'，已注册的实例: {registered}；"
-                f"请先通过 {self.REGISTER_INSTANCE_METHOD_NAME}() 注册"
+                f"未找到实例 '{key}'，已注册的实例: {registered}；请先通过 {self.REGISTER_INSTANCE_METHOD_NAME}() 注册"
             )
         return item
 
@@ -352,6 +350,7 @@ class RegistryManager(Generic[TItem, TCfg]):
         所有已注册的实例名称列表（保留注册时的原名，区分大小写）。
         """
         return self._instance_registry.keys()
+
     # endregion
 
     # region ======== 领域钩子 ========
@@ -363,4 +362,5 @@ class RegistryManager(Generic[TItem, TCfg]):
         套只读代理（无论实例来自工厂化创建还是调用方预构造）。
         """
         return item
+
     # endregion

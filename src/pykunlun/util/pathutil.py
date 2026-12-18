@@ -22,17 +22,18 @@ from enum import IntEnum
 
 from pykunlun.envinfo import osenv, pkginfo
 
-# region ======== 解析类型 ========
 
+# region ======== 解析类型 ========
 class ResolveType(IntEnum):
-    """路径解析类型枚举。
+    """
+    路径解析类型枚举。
 
     继承 :class:`enum.IntEnum`，成员本身即为整数，可直接与整数字面量比较，
     因此 ``resolve_type`` 参数既可传本枚举成员，也可传对应整数（1/2/3）。
     """
 
-    CURRENT = 1   # 当前工作目录
-    USER = 2      # 用户主目录
+    CURRENT = 1  # 当前工作目录
+    USER = 2  # 用户主目录
     APP_DATA = 3  # 应用数据目录
 
 
@@ -40,19 +41,24 @@ class ResolveType(IntEnum):
 
 
 # region ======== 基准目录解析 ========
-
 def _resolve_to_current(app_name: str | None) -> str:
-    """基准目录：当前工作目录。"""
+    """
+    基准目录：当前工作目录。
+    """
     return os.getcwd()
 
 
 def _resolve_to_user(app_name: str | None) -> str:
-    """基准目录：用户主目录。"""
+    """
+    基准目录：用户主目录。
+    """
     return osenv.get_user_home()
 
 
 def _resolve_to_app_data(app_name: str | None) -> str:
-    """基准目录：应用数据目录，app_name 缺省时取调用者顶级包名。"""
+    """
+    基准目录：应用数据目录，app_name 缺省时取调用者顶级包名。
+    """
     return osenv.get_app_home(app_name or pkginfo.get_caller_top_package_name())
 
 
@@ -62,14 +68,11 @@ _BASE_RESOLVERS: dict[ResolveType, Callable[[str | None], str]] = {
     ResolveType.USER: _resolve_to_user,
     ResolveType.APP_DATA: _resolve_to_app_data,
 }
-
 # endregion
 
 
 # region ======== 路径解析 ========
-
-def resolve_relative(relative_path: str, resolve_type: int = ResolveType.CURRENT,
-                     app_name: str | None = None) -> str:
+def resolve_relative(relative_path: str, resolve_type: int = ResolveType.CURRENT, app_name: str | None = None) -> str:
     """
     将相对路径按解析类型转换为绝对路径。
 
@@ -168,13 +171,12 @@ def normpath(path: str) -> str:
     if not isinstance(path, str) or not path.strip():
         raise ValueError("路径不能为空")
     # 消解委托 posixpath.normpath；唯一前置归一：反斜杠统一（容忍 Windows 风格入参）
-    return posixpath.normpath(path.replace('\\', '/'))
+    return posixpath.normpath(path.replace("\\", "/"))
 
 
 def join_path(*parts: str | None) -> str:
     """
-    以 ``/`` 合并多个路径段并整体规范化（纯字符串操作，不触碰文件系统；
-    语义与平台相关的 :func:`os.path.join` 不同）。
+    以 ``/`` 合并多个路径段并整体规范化（纯字符串操作，不触碰文件系统；语义与平台相关的 :func:`os.path.join` 不同）。
 
     空段（``None``、空白串）直接跳过；全部为空时返回空串。
     合并后经 :func:`normpath` 整体规范化：首段为绝对路径（``/`` 开头）时
@@ -199,14 +201,13 @@ def join_path(*parts: str | None) -> str:
     """
     valid = [part for part in parts if part and part.strip()]
     if not valid:
-        return ''
-    return normpath('/'.join(valid))
+        return ""
+    return normpath("/".join(valid))
 
 
 def sub_path(path: str, prefix: str) -> str:
     """
-    以 ``prefix`` 为基准剥除 ``path`` 的对应前缀，返回剩余的相对子路径
-    （宽容版：不构成前缀关系时不抛异常、原样返回）。
+    以 ``prefix`` 为基准剥除 ``path`` 的对应前缀，返回剩余的相对子路径（宽容版：不构成前缀关系时不抛异常、原样返回）。
 
     ``prefix`` 是基准目录前缀而非文件系统根：纯字符串前缀匹配，绝对、
     相对形态均可，但须与 ``path`` 同域（同绝对或同相对）；大小写敏感
@@ -230,15 +231,15 @@ def sub_path(path: str, prefix: str) -> str:
         >>> sub_path('x/y.txt', 'a/b')
         'x/y.txt'
     """
-    normalized_prefix = ''
+    normalized_prefix = ""
     if prefix and prefix.strip():
-        normalized_prefix = normpath(prefix) + '/'
+        normalized_prefix = normpath(prefix) + "/"
     if not normalized_prefix:
         return path
     if path.startswith(normalized_prefix):
-        return path[len(normalized_prefix):]
-    if path == normalized_prefix.rstrip('/'):
-        return ''
+        return path[len(normalized_prefix) :]
+    if path == normalized_prefix.rstrip("/"):
+        return ""
     return path
 
 
@@ -267,8 +268,8 @@ def sub_path_by_index(path: str, from_index: int, to_index: int) -> str:
         >>> sub_path_by_index('/a/b', 0, 2)
         'a/b'
     """
-    cleaned = normpath(path).lstrip('/')  # 根不计段（对齐 Java Path.subpath）
-    segments = cleaned.split('/') if cleaned else []
+    cleaned = normpath(path).lstrip("/")  # 根不计段（对齐 Java Path.subpath）
+    segments = cleaned.split("/") if cleaned else []
     length = len(segments)
     if from_index < 0:
         from_index = max(length + from_index, 0)
@@ -280,5 +281,7 @@ def sub_path_by_index(path: str, from_index: int, to_index: int) -> str:
         to_index = length
     if to_index < from_index:
         from_index, to_index = to_index, from_index
-    return '/'.join(segments[from_index:to_index])
+    return "/".join(segments[from_index:to_index])
+
+
 # endregion

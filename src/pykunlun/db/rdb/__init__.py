@@ -29,12 +29,12 @@ from .sqlite_backup import SqliteBackupService
 from .sqlite_client import SqliteClient
 
 __all__ = [
-    'RdbBackupResult',
-    'RdbBackupService',
-    'RdbCfg',
-    'RdbClient',
-    'RdbManager',
-    'RdbReadOnlyClient',
-    'SqliteBackupService',
-    'SqliteClient',
+    "RdbBackupResult",
+    "RdbBackupService",
+    "RdbCfg",
+    "RdbClient",
+    "RdbManager",
+    "RdbReadOnlyClient",
+    "SqliteBackupService",
+    "SqliteClient",
 ]

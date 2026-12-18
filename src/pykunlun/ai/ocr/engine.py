@@ -18,7 +18,7 @@ polylines / putText 也只接收 ndarray）。本模块不在顶部导入它们�
 
 import os
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Any, ClassVar, Union, cast
+from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 from pykunlun.util import logutil
 
@@ -31,7 +31,6 @@ log = logutil.getLogger(__name__)
 
 
 # region ======== 策略抽象基类 ========
-
 class OcrEngine(ABC):
     """
     OCR 策略抽象基类（绑定一份 :class:`OcrCfg` 配置）。
@@ -83,7 +82,6 @@ class OcrEngine(ABC):
     """
 
     # region ======== 构造与配置校验 ========
-
     def __init__(self, cfg: OcrCfg) -> None:
         """
         Args:
@@ -123,15 +121,13 @@ class OcrEngine(ABC):
         Raises:
             AttributeError: 尝试给实例的 ``engine_type`` 赋值，或构造完成后再次给 ``cfg`` 赋值时抛出。
         """
-        if name == 'engine_type':
+        if name == "engine_type":
             raise AttributeError(
-                f"{type(self).__name__}.engine_type 是实现类硬编码的类级常量，"
-                f"代表本类所属的引擎类型，禁止运行时修改。"
+                f"{type(self).__name__}.engine_type 是实现类硬编码的类级常量，代表本类所属的引擎类型，禁止运行时修改。"
             )
-        if name == 'cfg' and 'cfg' in self.__dict__:
+        if name == "cfg" and "cfg" in self.__dict__:
             raise AttributeError(
-                f"{type(self).__name__}.cfg 在构造完成后不可替换（绑定配置已经校验），"
-                f"如需变更配置请重新构造实例。"
+                f"{type(self).__name__}.cfg 在构造完成后不可替换（绑定配置已经校验），如需变更配置请重新构造实例。"
             )
         super().__setattr__(name, value)
 
@@ -156,7 +152,6 @@ class OcrEngine(ABC):
     # endregion
 
     # region ======== 引擎标识（抽象） ========
-
     #: 本实现类代表的引擎**类型**标识（如 ``rapid``、``easy``、``paddle``、``paddle3``、``server``）。
     #:
     #: 由各实现类以**类级常量**形式硬编码提供，标识"本类是哪种引擎的策略"。
@@ -166,13 +161,11 @@ class OcrEngine(ABC):
     #: 注意：这是"类型"而非"名字"。同一类型可在 :class:`OcrManager` 中注册多份不同配置的
     #: 实例，由 :meth:`OcrManager.register_engine` 的 ``name``（实例别名）区分。
     engine_type: ClassVar[str]
-
     # endregion
 
     # region ======== 引擎差异钩子 ========
-
     @abstractmethod
-    def _recognize_array(self, image: 'npt.NDArray[Any]') -> list[OcrResult]:
+    def _recognize_array(self, image: "npt.NDArray[Any]") -> list[OcrResult]:
         """
         对已加载的图像数组执行 OCR 识别（子类唯一需实现的核心方法）。
 
@@ -193,8 +186,7 @@ class OcrEngine(ABC):
     # endregion
 
     # region ======== 图片加载与结果清洗（可覆写钩子） ========
-
-    def _load_image(self, image: Union[str, 'npt.NDArray[Any]']) -> 'npt.NDArray[Any]':
+    def _load_image(self, image: "str | npt.NDArray[Any]") -> "npt.NDArray[Any]":
         """
         将输入统一加载为 OpenCV 图像数组（**可覆写钩子**）。
 
@@ -228,20 +220,16 @@ class OcrEngine(ABC):
             # 读字节、cv2.imdecode 解码，等价 imread 默认的 IMREAD_COLOR，任何代码页下稳定。
             img = cv2.imdecode(np.fromfile(image, dtype=np.uint8), cv2.IMREAD_COLOR)
             if img is None:
-                raise ValueError(
-                    f"无法读取图片文件，请检查文件是否损坏或格式是否支持: {image}"
-                )
+                raise ValueError(f"无法读取图片文件，请检查文件是否损坏或格式是否支持: {image}")
             return img
 
         if isinstance(image, np.ndarray):
             # isinstance 收窄到未参数化的裸 ndarray，copy() 存根返回值 Self 解不出类型参数：
             # pyright strict 判未知返回值、mypy 解为 Any 触发 no-any-return。
             # cast 钉住返回契约（保持原图 shape/dtype 的副本），并忽略该行的存根级误报。
-            return cast('npt.NDArray[Any]', image.copy())  # pyright: ignore[reportUnknownMemberType]
+            return cast("npt.NDArray[Any]", image.copy())  # pyright: ignore[reportUnknownMemberType]
 
-        raise TypeError(
-            f"image 必须是图片路径(str)或 numpy 数组，实际类型: {type(image)}"
-        )
+        raise TypeError(f"image 必须是图片路径(str)或 numpy 数组，实际类型: {type(image)}")
 
     def _filter_results(self, results: list[OcrResult]) -> list[OcrResult]:
         """
@@ -261,16 +249,13 @@ class OcrEngine(ABC):
         for r in results:
             text = r.text.strip() if r.text else ""
             if text:
-                cleaned.append(
-                    OcrResult(text=text, bbox=r.bbox, confidence=r.confidence)
-                )
+                cleaned.append(OcrResult(text=text, bbox=r.bbox, confidence=r.confidence))
         return cleaned
 
     # endregion
 
     # region ======== 通用识别接口（模板方法） ========
-
-    def recognize(self, image: Union[str, 'npt.NDArray[Any]']) -> str:
+    def recognize(self, image: "str | npt.NDArray[Any]") -> str:
         """
         识别图片中的文字，返回纯文本结果。
 
@@ -287,11 +272,9 @@ class OcrEngine(ABC):
         """
         img = self._load_image(image)
         results = self._filter_results(self._recognize_array(img))
-        return '\n'.join(r.text for r in results)
+        return "\n".join(r.text for r in results)
 
-    def recognize_with_details(
-        self, image: Union[str, 'npt.NDArray[Any]']
-    ) -> list[OcrResult]:
+    def recognize_with_details(self, image: "str | npt.NDArray[Any]") -> list[OcrResult]:
         """
         识别图片中的文字，返回包含位置与置信度的详细结果。
 
@@ -311,11 +294,11 @@ class OcrEngine(ABC):
 
     def recognize_and_draw(
         self,
-        image: Union[str, 'npt.NDArray[Any]'],
+        image: "str | npt.NDArray[Any]",
         color: tuple[int, int, int] = (0, 255, 0),
         thickness: int | None = None,
         output_path: str | None = None,
-    ) -> 'npt.NDArray[Any]':
+    ) -> "npt.NDArray[Any]":
         """
         识别图片中的文字，并在图片上绘制边界框与文本标签。
 
@@ -342,9 +325,7 @@ class OcrEngine(ABC):
             # reshape 的存根重载表含 Self 返回分支（numpy 存根自身即注释 checker false positive），
             # pyright strict 判成员部分未知，忽略该行存根级误报。
             pts = np.array(item.bbox, np.int32).reshape((-1, 1, 2))  # pyright: ignore[reportUnknownMemberType]
-            cv2.polylines(
-                img, [pts], isClosed=True, color=color, thickness=line_thickness
-            )
+            cv2.polylines(img, [pts], isClosed=True, color=color, thickness=line_thickness)
 
             x, y = int(item.bbox[0][0]), int(item.bbox[0][1]) - 10
             cv2.putText(
@@ -360,7 +341,7 @@ class OcrEngine(ABC):
         if output_path:
             # 同 _load_image：cv2.imwrite 对 Windows 非 ASCII 输出路径会静默失败，
             # 用 imencode + tofile（Unicode 文件 API）替代，中文路径也能保存。
-            ext = os.path.splitext(output_path)[1] or '.png'
+            ext = os.path.splitext(output_path)[1] or ".png"
             ok, buf = cv2.imencode(ext, img)
             if ok:
                 buf.tofile(output_path)

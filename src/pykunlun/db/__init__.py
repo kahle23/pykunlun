@@ -22,12 +22,12 @@ from .rdb import (
 )
 
 __all__ = [
-    'RdbBackupResult',
-    'RdbBackupService',
-    'RdbCfg',
-    'RdbClient',
-    'RdbManager',
-    'RdbReadOnlyClient',
-    'SqliteBackupService',
-    'SqliteClient',
+    "RdbBackupResult",
+    "RdbBackupService",
+    "RdbCfg",
+    "RdbClient",
+    "RdbManager",
+    "RdbReadOnlyClient",
+    "SqliteBackupService",
+    "SqliteClient",
 ]

@@ -23,9 +23,9 @@ from .model import OcrCfg, OcrResult
 from .rapidocr_engine import RapidOcr
 
 __all__ = [
-    'OcrCfg',
-    'OcrEngine',
-    'OcrManager',
-    'OcrResult',
-    'RapidOcr',
+    "OcrCfg",
+    "OcrEngine",
+    "OcrManager",
+    "OcrResult",
+    "RapidOcr",
 ]

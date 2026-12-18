@@ -90,11 +90,10 @@ class RdbManager:
     """
 
     # region ======== 构造 ========
-
     #: 默认实例名称
     DEFAULT_NAME: str = "default"
 
-    def __init__(self, config_loader: Callable[['RdbManager', str], None] | None = None) -> None:
+    def __init__(self, config_loader: Callable[["RdbManager", str], None] | None = None) -> None:
         """
         Args:
             config_loader: 配置加载器，当 :meth:`get_client` 按名称查找失败时调用。
@@ -116,8 +115,7 @@ class RdbManager:
     # endregion
 
     # region ======== getter ========
-
-    def get_config_loader(self) -> Callable[['RdbManager', str], None] | None:
+    def get_config_loader(self) -> Callable[["RdbManager", str], None] | None:
         """
         获取配置加载器。
 
@@ -129,7 +127,6 @@ class RdbManager:
     # endregion
 
     # region ======== 类注册表（db_type -> RdbClient 子类） ========
-
     def _maybe_wrap_read_only(self, client: RdbClient) -> RdbClient:
         """
         若客户端配置为只读（``cfg.read_only=True``）且尚未被只读代理包裹，则套一层
@@ -167,8 +164,7 @@ class RdbManager:
         db_type = cfg.db_type
         if not db_type:
             raise ValueError(
-                "通过 RdbCfg 创建实例时必须显式提供 cfg.db_type，"
-                "以便从类注册表查找对应的 RdbClient 实现类"
+                "通过 RdbCfg 创建实例时必须显式提供 cfg.db_type，以便从类注册表查找对应的 RdbClient 实现类"
             )
         key = db_type.lower()
         with self._lock:
@@ -196,16 +192,10 @@ class RdbManager:
             ValueError: 类的 :attr:`~RdbClient.db_type` 为空时抛出。
         """
         if not (isinstance(client_cls, type) and issubclass(client_cls, RdbClient)):
-            raise TypeError(
-                f"register_client_class 仅接受 RdbClient 的子类，"
-                f"收到: {client_cls!r}"
-            )
-        db_type = getattr(client_cls, 'db_type', None)
+            raise TypeError(f"register_client_class 仅接受 RdbClient 的子类，收到: {client_cls!r}")
+        db_type = getattr(client_cls, "db_type", None)
         if not isinstance(db_type, str) or not db_type:
-            raise ValueError(
-                f"{client_cls.__name__}.db_type 必须是非空字符串，"
-                f"当前值: {db_type!r}"
-            )
+            raise ValueError(f"{client_cls.__name__}.db_type 必须是非空字符串，当前值: {db_type!r}")
         key = db_type.lower()
         with self._lock:
             self._class_registry[key] = client_cls
@@ -268,7 +258,6 @@ class RdbManager:
     # endregion
 
     # region ======== 实例注册表（实例名 -> RdbClient 实例） ========
-
     def _fallback_name(self, name: str | None) -> str:
         """
         注册键的空值回落：为空时使用 :attr:`DEFAULT_NAME`，否则原样返回。
@@ -317,11 +306,12 @@ class RdbManager:
         if owner is not None:
             log.warning(
                 "别名 '%s' 原指向实例 '%s'，与新注册的实例名冲突，已移除原别名（实例名优先）",
-                instance_name, owner,
+                instance_name,
+                owner,
             )
         # 3) 登记新别名
         for raw in aliases or []:
-            alias = raw.strip() if isinstance(raw, str) else ''
+            alias = raw.strip() if isinstance(raw, str) else ""
             if not alias:
                 continue
             if alias in self._client_registry:
@@ -363,10 +353,10 @@ class RdbManager:
         # 别名在只读代理包裹前提取（代理经 __getattr__ 虽也暴露 cfg，包裹前取更直接）
         if isinstance(rdb_client, RdbCfg):
             aliases = rdb_client.aliases
-            client = self._create_client_from_cfg(rdb_client)   # 已含只读包裹
+            client = self._create_client_from_cfg(rdb_client)  # 已含只读包裹
         else:
             aliases = rdb_client.cfg.aliases
-            client = self._maybe_wrap_read_only(rdb_client)     # 预构造实例同样包裹
+            client = self._maybe_wrap_read_only(rdb_client)  # 预构造实例同样包裹
         with self._lock:
             self._client_registry[key] = client
             self._refresh_aliases(key, aliases)
@@ -418,10 +408,7 @@ class RdbManager:
                 client = self._client_registry.get(key)
             if client is None:
                 registered = ", ".join(self._client_registry.keys()) or "（无）"
-                raise ValueError(
-                    f"未找到实例 '{key}'，已注册的实例: {registered}；"
-                    f"请先通过 register() 注册"
-                )
+                raise ValueError(f"未找到实例 '{key}'，已注册的实例: {registered}；请先通过 register() 注册")
             return client
 
     def get_registered_names(self) -> list[str]:
@@ -452,7 +439,6 @@ class RdbManager:
     # endregion
 
     # region ======== 备份服务注册表（db_type -> RdbBackupService 实例） ========
-
     def register_backup_service(self, service: RdbBackupService) -> None:
         """
         注册或替换一个备份服务（按服务自身的 :attr:`~RdbBackupService.db_type` 归档）。
@@ -466,12 +452,9 @@ class RdbManager:
         Raises:
             ValueError: 服务的 :attr:`~RdbBackupService.db_type` 为空时抛出。
         """
-        db_type = getattr(service, 'db_type', None)
+        db_type = getattr(service, "db_type", None)
         if not isinstance(db_type, str) or not db_type:
-            raise ValueError(
-                f"{type(service).__name__}.db_type 必须是非空字符串，"
-                f"当前值: {db_type!r}"
-            )
+            raise ValueError(f"{type(service).__name__}.db_type 必须是非空字符串，当前值: {db_type!r}")
         key = db_type.lower()
         with self._lock:
             self._backup_registry[key] = service
@@ -534,7 +517,6 @@ class RdbManager:
     # endregion
 
     # region ======== 执行便捷方法（透传 RdbClient） ========
-
     def get_connection(self, name: str | None = None) -> Any:
         """
         打开并返回指定实例的数据库连接（透传 :meth:`RdbClient.get_connection`）。
@@ -553,14 +535,18 @@ class RdbManager:
         client = self.get_client(name)
         if isinstance(client, RdbReadOnlyClient):
             log.warning(
-                "实例 '%s' 为只读客户端，get_connection 返回的裸连接绕过写拦截，"
-                "请确认后续操作确实只读", self._resolve_name(name)
+                "实例 '%s' 为只读客户端，get_connection 返回的裸连接绕过写拦截，请确认后续操作确实只读",
+                self._resolve_name(name),
             )
         return client.get_connection()
 
-    def query(self, sql: str, params: tuple[Any, ...] | None = None,
-              converters: dict[type[Any], Callable[[Any], Any]] | None = None,
-              name: str | None = None) -> list[dict[str, Any]]:
+    def query(
+        self,
+        sql: str,
+        params: tuple[Any, ...] | None = None,
+        converters: dict[type[Any], Callable[[Any], Any]] | None = None,
+        name: str | None = None,
+    ) -> list[dict[str, Any]]:
         """
         执行查询（透传 :meth:`RdbClient.query`）。
 
@@ -578,8 +564,7 @@ class RdbManager:
         """
         return self.get_client(name).query(sql, params, converters)
 
-    def execute(self, sql: str, params: tuple[Any, ...] | None = None,
-                name: str | None = None) -> int:
+    def execute(self, sql: str, params: tuple[Any, ...] | None = None, name: str | None = None) -> int:
         """
         执行 SQL 语句（透传 :meth:`RdbClient.execute`）。
 
@@ -596,7 +581,6 @@ class RdbManager:
     # endregion
 
     # region ======== 备份/恢复便捷方法（透传 RdbBackupService，cfg 作参数） ========
-
     def dump(
         self,
         cfg: RdbCfg,
@@ -631,12 +615,8 @@ class RdbManager:
         """
         db_type = cfg.db_type
         if not db_type:
-            raise ValueError(
-                f"备份操作要求 cfg.db_type 不能为空：{cfg.database!r}"
-            )
-        return self.get_backup_service(db_type).dump(
-            cfg, output_path, tables, schema_only, compress, verbose, timeout
-        )
+            raise ValueError(f"备份操作要求 cfg.db_type 不能为空：{cfg.database!r}")
+        return self.get_backup_service(db_type).dump(cfg, output_path, tables, schema_only, compress, verbose, timeout)
 
     def restore(
         self, cfg: RdbCfg, input_path: str, verbose: bool = False, timeout: int | None = None
@@ -660,14 +640,10 @@ class RdbManager:
             ValueError: ``cfg.read_only`` 为 True 时抛出（只读配置禁止恢复）。
         """
         if cfg.read_only:
-            raise ValueError(
-                f"配置为只读（read_only=True），禁止恢复操作：{cfg.database!r}"
-            )
+            raise ValueError(f"配置为只读（read_only=True），禁止恢复操作：{cfg.database!r}")
         db_type = cfg.db_type
         if not db_type:
-            raise ValueError(
-                f"恢复操作要求 cfg.db_type 不能为空：{cfg.database!r}"
-            )
+            raise ValueError(f"恢复操作要求 cfg.db_type 不能为空：{cfg.database!r}")
         return self.get_backup_service(db_type).restore(cfg, input_path, verbose, timeout)
 
     # endregion

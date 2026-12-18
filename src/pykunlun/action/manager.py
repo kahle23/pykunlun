@@ -49,6 +49,7 @@ class ActionManager:
         self._actions: dict[str, Callable[..., Any]] = {}
         self._lock = threading.Lock()
 
+    # region ======== 内部工具 ========
     @staticmethod
     def _resolve_name(name: str | None) -> str:
         """
@@ -84,6 +85,9 @@ class ActionManager:
             return sorted(self._actions.keys())
         return sorted(fnmatch.filter(self._actions.keys(), name_pattern))
 
+    # endregion
+
+    # region ======== 注册表维护 ========
     def register(
         self,
         name: str,
@@ -128,6 +132,9 @@ class ActionManager:
         with self._lock:
             return self._actions.pop(name, None)
 
+    # endregion
+
+    # region ======== 查询 ========
     def get_action(self, name: str) -> Callable[..., Any] | None:
         """
         获取指定动作。
@@ -175,6 +182,9 @@ class ActionManager:
         with self._lock:
             return self._match_names_unlocked(name_pattern)
 
+    # endregion
+
+    # region ======== 清理与执行 ========
     def clear(self, name_pattern: str | None = None) -> int:
         """
         清空动作。
@@ -225,3 +235,5 @@ class ActionManager:
         if action_obj is None:
             raise KeyError(name)
         return action_obj(*args, **kwargs)
+
+    # endregion

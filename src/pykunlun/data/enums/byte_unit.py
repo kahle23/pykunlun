@@ -7,17 +7,17 @@ from enum import IntEnum
 
 class ByteUnit(IntEnum):
     """
-    字节单位枚举。
+     字节单位枚举。
 
-    继承 :class:`enum.IntEnum`，成员值即该单位相对 B（字节）的 1024 次幂指数，
-    可直接用于换算：``size / (1024 ** unit.value)``。成员名即显示标签
-   （B / KB / MB / ...），通过 :attr:`unit.name <Enum.name>` 获取。
+     继承 :class:`enum.IntEnum`，成员值即该单位相对 B（字节）的 1024 次幂指数，
+     可直接用于换算：``size / (1024 ** unit.value)``。成员名即显示标签
+    （B / KB / MB / ...），通过 :attr:`unit.name <Enum.name>` 获取。
 
-    从字符串构造可使用 :meth:`from_str`（大小写不敏感）或 ``ByteUnit['KB']``
-   （大小写敏感）::
+     从字符串构造可使用 :meth:`from_str`（大小写不敏感）或 ``ByteUnit['KB']``
+    （大小写敏感）::
 
-        ByteUnit.from_str('kb')  # → ByteUnit.KB
-        ByteUnit['KB']           # → ByteUnit.KB
+         ByteUnit.from_str('kb')  # → ByteUnit.KB
+         ByteUnit['KB']           # → ByteUnit.KB
     """
 
     B = 0
@@ -31,7 +31,7 @@ class ByteUnit(IntEnum):
     YB = 8
 
     @classmethod
-    def from_str(cls, label: str) -> 'ByteUnit':
+    def from_str(cls, label: str) -> "ByteUnit":
         """
         从字符串标签构造枚举成员（大小写不敏感）。
 
@@ -48,6 +48,4 @@ class ByteUnit(IntEnum):
         try:
             return cls[key]
         except KeyError:
-            raise ValueError(
-                f"不支持的单位: {label!r}，支持: {[m.name for m in cls]}"
-            )
+            raise ValueError(f"不支持的单位: {label!r}，支持: {[m.name for m in cls]}")

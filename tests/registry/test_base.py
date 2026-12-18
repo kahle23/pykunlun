@@ -45,11 +45,11 @@ class DemoClient:
 
 
 class FastDemoClient(DemoClient):
-    kind = 'fast'
+    kind = "fast"
 
 
 class DeepDemoClient(DemoClient):
-    kind = 'deep'
+    kind = "deep"
 
 
 class DemoManager(RegistryManager[DemoClient, DemoCfg]):
@@ -57,11 +57,11 @@ class DemoManager(RegistryManager[DemoClient, DemoCfg]):
     演示管理器：词汇常量 + API 别名，即领域 manager 迁移后的全部样子。
     """
 
-    TYPE_ATTR = 'kind'
+    TYPE_ATTR = "kind"
     ITEM_BASE: ClassVar[type[DemoClient]] = DemoClient
     CFG_CLS: ClassVar[type[DemoCfg]] = DemoCfg
-    REGISTER_CLASS_METHOD_NAME = 'register_client_class'
-    REGISTER_INSTANCE_METHOD_NAME = 'register'
+    REGISTER_CLASS_METHOD_NAME = "register_client_class"
+    REGISTER_INSTANCE_METHOD_NAME = "register"
 
     # 既有公共 API 名以别名保持不变（从特化后的基类取方法，保签名完整特化）
     register_client_class = RegistryManager[DemoClient, DemoCfg].register_class
@@ -72,6 +72,8 @@ class DemoManager(RegistryManager[DemoClient, DemoCfg]):
     unregister = RegistryManager[DemoClient, DemoCfg].unregister_instance
     get_client = RegistryManager[DemoClient, DemoCfg].get_instance
     get_registered_names = RegistryManager[DemoClient, DemoCfg].get_registered_names
+
+
 # endregion
 
 
@@ -85,9 +87,9 @@ class TestClassRegistry:
         manager = DemoManager()
         manager.register_client_class(FastDemoClient)
         manager.register_client_class(DeepDemoClient)
-        assert manager.get_client_class('FAST') is FastDemoClient
-        assert manager.get_client_class('deep') is DeepDemoClient
-        assert manager.get_registered_client_types() == ['fast', 'deep']
+        assert manager.get_client_class("FAST") is FastDemoClient
+        assert manager.get_client_class("deep") is DeepDemoClient
+        assert manager.get_registered_client_types() == ["fast", "deep"]
 
     def test_register_replaces(self) -> None:
         """
@@ -100,26 +102,26 @@ class TestClassRegistry:
         manager = DemoManager()
         manager.register_client_class(FastDemoClient)
         manager.register_client_class(Fast2DemoClient)
-        assert manager.get_client_class('fast') is Fast2DemoClient
-        assert manager.get_registered_client_types() == ['fast']
+        assert manager.get_client_class("fast") is Fast2DemoClient
+        assert manager.get_registered_client_types() == ["fast"]
 
     def test_register_rejects_non_subclass(self) -> None:
         manager = DemoManager()
-        with pytest.raises(TypeError, match='仅接受 DemoClient 的子类'):
+        with pytest.raises(TypeError, match="仅接受 DemoClient 的子类"):
             manager.register_client_class(DemoCfg)  # type: ignore[arg-type]
 
     def test_register_rejects_empty_kind(self) -> None:
         class EmptyKindDemoClient(FastDemoClient):
-            kind = ''
+            kind = ""
 
         manager = DemoManager()
-        with pytest.raises(ValueError, match='kind 必须是非空字符串'):
+        with pytest.raises(ValueError, match="kind 必须是非空字符串"):
             manager.register_client_class(EmptyKindDemoClient)
 
     def test_get_class_rejects_empty(self) -> None:
         manager = DemoManager()
-        with pytest.raises(ValueError, match='kind 不能为空'):
-            manager.get_client_class('')
+        with pytest.raises(ValueError, match="kind 不能为空"):
+            manager.get_client_class("")
 
     def test_get_class_miss_message(self) -> None:
         """
@@ -127,19 +129,19 @@ class TestClassRegistry:
         """
         manager = DemoManager()
         with pytest.raises(ValueError, match="未找到 kind='missing' 对应的 DemoClient 实现类"):
-            manager.get_client_class('missing')
+            manager.get_client_class("missing")
         # 空注册表时列出"（无）"
-        with pytest.raises(ValueError, match='已注册的类型: （无）'):
-            manager.get_client_class('missing')
+        with pytest.raises(ValueError, match="已注册的类型: （无）"):
+            manager.get_client_class("missing")
 
     def test_unregister_class(self) -> None:
         manager = DemoManager()
         manager.register_client_class(FastDemoClient)
-        assert manager.unregister_client_class('FAST') is True
-        assert manager.unregister_client_class('fast') is False
-        assert manager.unregister_client_class('') is False
-        with pytest.raises(ValueError, match='（无）'):
-            manager.get_client_class('fast')
+        assert manager.unregister_client_class("FAST") is True
+        assert manager.unregister_client_class("fast") is False
+        assert manager.unregister_client_class("") is False
+        with pytest.raises(ValueError, match="（无）"):
+            manager.get_client_class("fast")
 
     def test_register_class_replace_false(self) -> None:
         """
@@ -147,9 +149,11 @@ class TestClassRegistry:
         """
         manager = DemoManager()
         manager.register_client_class(FastDemoClient)
-        with pytest.raises(ValueError, match='replace=False'):
+        with pytest.raises(ValueError, match="replace=False"):
             manager.register_client_class(FastDemoClient, replace=False)
-        assert manager.get_registered_client_types() == ['fast']
+        assert manager.get_registered_client_types() == ["fast"]
+
+
 # endregion
 
 
@@ -162,37 +166,35 @@ class TestInstanceRegistry:
     def test_register_via_cfg_factory(self) -> None:
         manager = DemoManager()
         manager.register_client_class(FastDemoClient)
-        manager.register('default', DemoCfg(kind='fast'))
+        manager.register("default", DemoCfg(kind="fast"))
         client = manager.get_client()
         assert isinstance(client, FastDemoClient)
-        assert client.cfg == DemoCfg(kind='fast')
+        assert client.cfg == DemoCfg(kind="fast")
 
     def test_register_via_instance(self) -> None:
         manager = DemoManager()
-        prebuilt = FastDemoClient(DemoCfg(kind='fast'))
-        manager.register('pre', prebuilt)  # 不依赖类注册表
-        assert manager.get_client('pre') is prebuilt
+        prebuilt = FastDemoClient(DemoCfg(kind="fast"))
+        manager.register("pre", prebuilt)  # 不依赖类注册表
+        assert manager.get_client("pre") is prebuilt
 
     def test_register_rejects_non_item_object(self) -> None:
         """
-        实例分支运行时校验：非 DemoClient 实例在注册现场即抛 TypeError，
-        不再延迟到使用点才爆 AttributeError。
+        实例分支运行时校验：非 DemoClient 实例在注册现场即抛 TypeError，不再延迟到使用点才爆 AttributeError。
         """
         manager = DemoManager()
-        with pytest.raises(TypeError, match='须为 DemoCfg 配置或 DemoClient 实例'):
-            manager.register('bad', {'oops': 'a dict'})  # type: ignore[arg-type]
-        with pytest.raises(TypeError, match='收到: None'):
-            manager.register('n', None)  # type: ignore[arg-type]
+        with pytest.raises(TypeError, match="须为 DemoCfg 配置或 DemoClient 实例"):
+            manager.register("bad", {"oops": "a dict"})  # type: ignore[arg-type]
+        with pytest.raises(TypeError, match="收到: None"):
+            manager.register("n", None)  # type: ignore[arg-type]
         assert manager.get_registered_names() == []
 
     def test_register_swapped_args_fail_fast(self) -> None:
         """
-        参数传反（cfg 当 name、name 当 item）在注册现场即抛 TypeError，
-        报错里能看到落错位置的值；不再静默入库坏键。
+        参数传反（cfg 当 name、name 当 item）在注册现场即抛 TypeError，报错里能看到落错位置的值；不再静默入库坏键。
         """
         manager = DemoManager()
         with pytest.raises(TypeError, match="收到: 'default'"):
-            manager.register(DemoCfg(kind='fast'), 'default')  # type: ignore[arg-type]
+            manager.register(DemoCfg(kind="fast"), "default")  # type: ignore[arg-type]
         assert manager.get_registered_names() == []
 
     def test_register_replace_false(self) -> None:
@@ -200,50 +202,50 @@ class TestInstanceRegistry:
         replace=False 时同名重复注册抛 ValueError 且保留旧实例。
         """
         manager = DemoManager()
-        first = FastDemoClient(DemoCfg(kind='fast'))
-        second = DeepDemoClient(DemoCfg(kind='deep'))
-        manager.register('a', first)
-        with pytest.raises(ValueError, match='replace=False'):
-            manager.register('a', second, replace=False)
-        assert manager.get_client('a') is first
+        first = FastDemoClient(DemoCfg(kind="fast"))
+        second = DeepDemoClient(DemoCfg(kind="deep"))
+        manager.register("a", first)
+        with pytest.raises(ValueError, match="replace=False"):
+            manager.register("a", second, replace=False)
+        assert manager.get_client("a") is first
 
     def test_default_name_fallback(self) -> None:
         """
         name 省略/为空均回落 DEFAULT_INSTANCE_NAME。
         """
         manager = DemoManager()
-        prebuilt = FastDemoClient(DemoCfg(kind='fast'))
-        manager.register('', prebuilt)
+        prebuilt = FastDemoClient(DemoCfg(kind="fast"))
+        manager.register("", prebuilt)
         assert manager.get_client() is prebuilt
         assert manager.get_client(None) is prebuilt
-        assert manager.get_registered_names() == ['default']
+        assert manager.get_registered_names() == ["default"]
 
     def test_names_preserve_case(self) -> None:
         """
         实例名保留大小写（与类型键的小写折叠口径不同）。
         """
         manager = DemoManager()
-        prebuilt = FastDemoClient(DemoCfg(kind='fast'))
-        manager.register('ReportFiles', prebuilt)
-        assert manager.get_client('ReportFiles') is prebuilt
+        prebuilt = FastDemoClient(DemoCfg(kind="fast"))
+        manager.register("ReportFiles", prebuilt)
+        assert manager.get_client("ReportFiles") is prebuilt
         with pytest.raises(ValueError, match="未找到实例 'reportfiles'"):
-            manager.get_client('reportfiles')
+            manager.get_client("reportfiles")
 
     def test_replace_and_unregister(self) -> None:
         manager = DemoManager()
-        first = FastDemoClient(DemoCfg(kind='fast'))
-        second = DeepDemoClient(DemoCfg(kind='deep'))
-        manager.register('a', first)
-        manager.register('a', second)
-        assert manager.get_client('a') is second
-        assert manager.unregister('a') is True
-        assert manager.unregister('a') is False
+        first = FastDemoClient(DemoCfg(kind="fast"))
+        second = DeepDemoClient(DemoCfg(kind="deep"))
+        manager.register("a", first)
+        manager.register("a", second)
+        assert manager.get_client("a") is second
+        assert manager.unregister("a") is True
+        assert manager.unregister("a") is False
 
     def test_get_miss_message(self) -> None:
         manager = DemoManager()
-        manager.register('a', FastDemoClient(DemoCfg(kind='fast')))
+        manager.register("a", FastDemoClient(DemoCfg(kind="fast")))
         with pytest.raises(ValueError, match="未找到实例 'ghost'，已注册的实例: a；请先通过 register\\(\\) 注册"):
-            manager.get_client('ghost')
+            manager.get_client("ghost")
 
     def test_cfg_empty_kind_raises_explicitly(self) -> None:
         """
@@ -251,8 +253,8 @@ class TestInstanceRegistry:
         """
         manager = DemoManager()
         manager.register_client_class(FastDemoClient)
-        with pytest.raises(ValueError, match='必须显式提供 cfg.kind'):
-            manager.register('x', DemoCfg(kind=None))
+        with pytest.raises(ValueError, match="必须显式提供 cfg.kind"):
+            manager.register("x", DemoCfg(kind=None))
 
     def test_config_loader_fallback(self) -> None:
         """
@@ -262,16 +264,16 @@ class TestInstanceRegistry:
 
         def loader(manager: DemoManager, name: str) -> None:
             calls.append(name)
-            manager.register(name, DemoCfg(kind='fast'))
+            manager.register(name, DemoCfg(kind="fast"))
 
         manager = DemoManager(config_loader=loader)
         manager.register_client_class(FastDemoClient)
-        client = manager.get_client('lazy')
+        client = manager.get_client("lazy")
         assert isinstance(client, FastDemoClient)
-        assert calls == ['lazy']
+        assert calls == ["lazy"]
         # 已注册的名称不再触发加载器
-        manager.get_client('lazy')
-        assert calls == ['lazy']
+        manager.get_client("lazy")
+        assert calls == ["lazy"]
 
     def test_config_loader_miss_still_raises(self) -> None:
         """
@@ -282,8 +284,8 @@ class TestInstanceRegistry:
             return None
 
         manager = DemoManager(config_loader=noop_loader)
-        with pytest.raises(ValueError, match='（无）'):
-            manager.get_client('missing')
+        with pytest.raises(ValueError, match="（无）"):
+            manager.get_client("missing")
 
     def test_get_config_loader(self) -> None:
         def loader(manager: DemoManager, name: str) -> None:
@@ -291,6 +293,8 @@ class TestInstanceRegistry:
 
         assert DemoManager().get_config_loader() is None
         assert DemoManager(config_loader=loader).get_config_loader() is loader
+
+
 # endregion
 
 
@@ -316,14 +320,16 @@ class TestTemplateAndHook:
 
         manager = WrappingManager()
         manager.register_client_class(FastDemoClient)
-        manager.register('via_cfg', DemoCfg(kind='fast'))
-        manager.register('via_instance', FastDemoClient(DemoCfg(kind='fast')))
+        manager.register("via_cfg", DemoCfg(kind="fast"))
+        manager.register("via_instance", FastDemoClient(DemoCfg(kind="fast")))
         assert len(manager.wrapped) == 2
 
     def test_default_wrap_is_identity(self) -> None:
         manager = DemoManager()
-        item = FastDemoClient(DemoCfg(kind='fast'))
+        item = FastDemoClient(DemoCfg(kind="fast"))
         assert manager._wrap_item(item) is item
+
+
 # endregion
 
 
@@ -334,17 +340,19 @@ class TestSubclassValidation:
     """
 
     def test_missing_vocab_fails_at_definition(self) -> None:
-        with pytest.raises(TypeError, match='缺少注册表词汇常量'):
+        with pytest.raises(TypeError, match="缺少注册表词汇常量"):
+
             class _BadManager(RegistryManager[DemoClient, DemoCfg]):  # pyright: ignore[reportUnusedClass]
                 pass
 
     def test_partial_vocab_reports_all_missing(self) -> None:
         with pytest.raises(TypeError) as excinfo:
+
             class _PartialManager(RegistryManager[DemoClient, DemoCfg]):  # pyright: ignore[reportUnusedClass]
-                TYPE_ATTR = 'kind'
+                TYPE_ATTR = "kind"
+
         message = str(excinfo.value)
-        for missing in ('ITEM_BASE', 'CFG_CLS',
-                        'REGISTER_CLASS_METHOD_NAME', 'REGISTER_INSTANCE_METHOD_NAME'):
+        for missing in ("ITEM_BASE", "CFG_CLS", "REGISTER_CLASS_METHOD_NAME", "REGISTER_INSTANCE_METHOD_NAME"):
             assert missing in message
 
 
@@ -361,7 +369,7 @@ class TestConcurrency:
         def worker(index: int) -> None:
             try:
                 for i in range(20):
-                    manager.register(f'name{index}_{i}', DemoCfg(kind='fast'))
+                    manager.register(f"name{index}_{i}", DemoCfg(kind="fast"))
             except Exception as e:  # 测试收集线程内任意异常，汇总后断言
                 errors.append(e)
 
@@ -385,7 +393,7 @@ class TestConcurrency:
 
         def instance_worker(index: int) -> None:
             for _ in range(50):
-                manager.register(f'inst{index}', DemoCfg(kind='fast'))
+                manager.register(f"inst{index}", DemoCfg(kind="fast"))
 
         threads = [threading.Thread(target=class_worker) for _ in range(2)]
         threads += [threading.Thread(target=instance_worker, args=(i,)) for i in range(4)]
@@ -393,6 +401,8 @@ class TestConcurrency:
             t.start()
         for t in threads:
             t.join()
-        assert manager.get_registered_client_types() == ['fast']
+        assert manager.get_registered_client_types() == ["fast"]
         assert len(manager.get_registered_names()) == 4
+
+
 # endregion

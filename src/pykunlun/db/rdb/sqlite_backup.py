@@ -27,9 +27,9 @@ class SqliteBackupService(RdbBackupService):
     :meth:`RdbBackupService.restore`。
     """
 
-    db_type: ClassVar[str] = 'sqlite'
-    tool_name: ClassVar[str] = 'sqlite3'
-    install_hint: ClassVar[str] = 'Python 内置模块，无需安装'
+    db_type: ClassVar[str] = "sqlite"
+    tool_name: ClassVar[str] = "sqlite3"
+    install_hint: ClassVar[str] = "Python 内置模块，无需安装"
 
     def is_available(self) -> bool:
         """
@@ -37,8 +37,7 @@ class SqliteBackupService(RdbBackupService):
         """
         return True
 
-    def _build_dump_command(self, cfg: RdbCfg, tables: list[str] | None = None,
-                            schema_only: bool = False) -> list[str]:
+    def _build_dump_command(self, cfg: RdbCfg, tables: list[str] | None = None, schema_only: bool = False) -> list[str]:
         # 不使用命令行，此方法仅供接口兼容
         return []
 
@@ -46,9 +45,16 @@ class SqliteBackupService(RdbBackupService):
         # 不使用命令行，此方法仅供接口兼容
         return []
 
-    def dump(self, cfg: RdbCfg, output_path: str, tables: list[str] | None = None,
-             schema_only: bool = False, compress: bool = True, verbose: bool = False,
-             timeout: int | None = None) -> RdbBackupResult:
+    def dump(
+        self,
+        cfg: RdbCfg,
+        output_path: str,
+        tables: list[str] | None = None,
+        schema_only: bool = False,
+        compress: bool = True,
+        verbose: bool = False,
+        timeout: int | None = None,
+    ) -> RdbBackupResult:
         """
         执行 SQLite 数据库备份。
 
@@ -68,10 +74,10 @@ class SqliteBackupService(RdbBackupService):
             conn = sqlite3.connect(db_path)
 
             if compress:
-                temp_path = output_path + '.tmp'
+                temp_path = output_path + ".tmp"
                 self._dump_to_file(conn, temp_path, tables, schema_only)
 
-                with open(temp_path, 'rb') as f_in, gzip.open(output_path, 'wb') as f_out:
+                with open(temp_path, "rb") as f_in, gzip.open(output_path, "wb") as f_out:
                     f_out.writelines(f_in)
                 os.remove(temp_path)
             else:
@@ -86,8 +92,9 @@ class SqliteBackupService(RdbBackupService):
             log.warning(f"SQLite 备份失败: {e}")
             return RdbBackupResult(False, error_message=f"SQLite 备份失败: {e}")
 
-    def restore(self, cfg: RdbCfg, input_path: str, verbose: bool = False,
-                timeout: int | None = None) -> RdbBackupResult:
+    def restore(
+        self, cfg: RdbCfg, input_path: str, verbose: bool = False, timeout: int | None = None
+    ) -> RdbBackupResult:
         """
         从 SQL 备份文件恢复 SQLite 数据库。
 
@@ -103,9 +110,9 @@ class SqliteBackupService(RdbBackupService):
         if verbose:
             log.info(f"正在恢复 SQLite 数据库: {db_path} <- {input_path}")
 
-        opener = gzip.open if input_path.endswith('.gz') else open
+        opener = gzip.open if input_path.endswith(".gz") else open
         try:
-            with opener(input_path, 'rt', encoding='utf-8') as f:
+            with opener(input_path, "rt", encoding="utf-8") as f:
                 sql = f.read()
 
             conn = sqlite3.connect(db_path)
@@ -119,22 +126,23 @@ class SqliteBackupService(RdbBackupService):
             log.warning(f"SQLite 恢复失败: {e}")
             return RdbBackupResult(False, error_message=f"SQLite 恢复失败: {e}")
 
-    def _dump_to_file(self, conn: sqlite3.Connection, output_path: str,
-                      tables: list[str] | None = None, schema_only: bool = False) -> None:
+    def _dump_to_file(
+        self, conn: sqlite3.Connection, output_path: str, tables: list[str] | None = None, schema_only: bool = False
+    ) -> None:
         """
         将数据库内容导出到 SQL 文件。
         """
-        with open(output_path, 'w', encoding='utf-8') as f:
+        with open(output_path, "w", encoding="utf-8") as f:
             for line in conn.iterdump():
                 # 如果指定了表，只导出指定表
                 if tables and not self._is_table_line(line, tables):
                     continue
 
                 # 如果只导出结构，跳过 INSERT 语句
-                if schema_only and line.strip().startswith('INSERT'):
+                if schema_only and line.strip().startswith("INSERT"):
                     continue
 
-                f.write(line + '\n')
+                f.write(line + "\n")
 
     @staticmethod
     def _is_table_line(line: str, tables: list[str]) -> bool:
@@ -143,9 +151,9 @@ class SqliteBackupService(RdbBackupService):
         """
         for table in tables:
             # CREATE TABLE 语句
-            if f'CREATE TABLE "{table}"' in line or f'CREATE TABLE {table}' in line:
+            if f'CREATE TABLE "{table}"' in line or f"CREATE TABLE {table}" in line:
                 return True
             # INSERT 语句
-            if f'INSERT INTO "{table}"' in line or f'INSERT INTO {table}' in line:
+            if f'INSERT INTO "{table}"' in line or f"INSERT INTO {table}" in line:
                 return True
         return False

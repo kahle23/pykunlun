@@ -13,7 +13,7 @@
 import threading
 from typing import Generic, TypeVar
 
-TItem = TypeVar('TItem')
+TItem = TypeVar("TItem")
 
 
 class Registry(Generic[TItem]):
@@ -30,7 +30,7 @@ class Registry(Generic[TItem]):
 
     # lock 注解加引号：threading.RLock 运行时是工厂函数而非类（类型检查器经 typeshed 认可），
     # 引号使该注解不在定义期求值；本模块刻意不用 PEP 563 全局延迟，让其余注解的错误在 import 期暴露
-    def __init__(self, *, fold_case: bool = True, lock: 'threading.RLock | None' = None) -> None:
+    def __init__(self, *, fold_case: bool = True, lock: "threading.RLock | None" = None) -> None:
         """
         Args:
             fold_case: 是否把键小写折叠后入库（类型键 ``True``，实例名 ``False``）。
@@ -53,8 +53,7 @@ class Registry(Generic[TItem]):
 
     def register(self, key: str, item: TItem, *, replace: bool = True) -> None:
         """
-        注册；``replace=True``（默认）时键已存在则覆盖（同既有 manager 的
-        替换语义），``False`` 时拒绝覆盖。
+        注册；``replace=True``（默认）时键已存在则覆盖（同既有 manager 的替换语义），``False`` 时拒绝覆盖。
 
         Args:
             key: 注册键，非 str 时抛 :class:`TypeError`。
@@ -69,7 +68,7 @@ class Registry(Generic[TItem]):
                 时抛出。
         """
         if item is None:
-            raise ValueError('注册表不允许注册 None 值（None 保留作未命中哨兵）')
+            raise ValueError("注册表不允许注册 None 值（None 保留作未命中哨兵）")
         with self._lock:
             norm = self._norm(key)
             if not replace and norm in self._items:

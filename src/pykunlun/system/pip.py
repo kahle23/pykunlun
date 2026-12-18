@@ -12,10 +12,10 @@ from pykunlun.envinfo import pyinfo
 
 # 默认镜像站点列表，按优先级从高到低
 DEFAULT_MIRRORS: list[str] = [
-    'https://pypi.tuna.tsinghua.edu.cn/simple/',     # 清华大学
-    'https://mirrors.aliyun.com/pypi/simple/',       # 阿里云
-    'https://mirrors.ustc.edu.cn/pypi/web/simple/',  # 中科大
-    'https://pypi.org/simple/',                      # 官方
+    "https://pypi.tuna.tsinghua.edu.cn/simple/",  # 清华大学
+    "https://mirrors.aliyun.com/pypi/simple/",  # 阿里云
+    "https://mirrors.ustc.edu.cn/pypi/web/simple/",  # 中科大
+    "https://pypi.org/simple/",  # 官方
 ]
 
 # Python 命令（可变模块状态，可经 set_python_command 替换），默认使用当前正在运行的 Python 解释器
@@ -68,16 +68,16 @@ def execute(
     # 初始化错误列表
     errors: list[str] = []
     # 构建基础命令（包含所有参数，不含镜像参数）
-    base_command = [_python_command, '-m', 'pip', command] + args
+    base_command = [_python_command, "-m", "pip", command] + args
     # 依次尝试每个镜像
     for mirror in mirrors_to_try:
         # 复制基础命令，避免修改原始列表
         cmd_list = base_command.copy()
         if mirror:
-            host = mirror.split('//')[1].split('/')[0]
-            cmd_list.extend(['-i', mirror, '--trusted-host', host])
+            host = mirror.split("//")[1].split("/")[0]
+            cmd_list.extend(["-i", mirror, "--trusted-host", host])
         # 构建命令字符串
-        cmd_str = ' '.join(cmd_list)
+        cmd_str = " ".join(cmd_list)
         try:
             # 执行命令
             subprocess.run(
@@ -102,7 +102,7 @@ def execute(
     # 所有镜像都失败，返回错误摘要
     error_detail = "\n".join(errors) if mirrors else errors[0]
     mirror_info = f" using {len(mirrors)} mirrors" if mirrors else ""
-    failed_cmd = ' '.join(base_command)
+    failed_cmd = " ".join(base_command)
     return (False, f"Command failed: {failed_cmd}{mirror_info}\n{error_detail}")
 
 
@@ -127,7 +127,7 @@ def install(
     mirrors = mirrors if mirrors else DEFAULT_MIRRORS
     # 单个包安装
     if isinstance(packages, str):
-        return execute('install', [packages], timeout=timeout, mirrors=mirrors)
+        return execute("install", [packages], timeout=timeout, mirrors=mirrors)
     # 批量包安装
     success_list: list[str] = []
     fail_list: list[str] = []
@@ -135,7 +135,7 @@ def install(
         # 执行安装命令
         # 命令执行成功，将包名添加到成功列表
         # 命令执行失败，将包名和错误信息添加到失败列表
-        success, msg = execute('install', [package], timeout=timeout, mirrors=mirrors)
+        success, msg = execute("install", [package], timeout=timeout, mirrors=mirrors)
         if success:
             success_list.append(package)
         else:
@@ -165,7 +165,7 @@ def upgrade(
     mirrors = mirrors if mirrors else DEFAULT_MIRRORS
     # 单个包升级
     if isinstance(packages, str):
-        return execute('install', [packages, '--upgrade'], timeout=timeout, mirrors=mirrors)
+        return execute("install", [packages, "--upgrade"], timeout=timeout, mirrors=mirrors)
     # 批量包升级
     success_list: list[str] = []
     fail_list: list[str] = []
@@ -173,7 +173,7 @@ def upgrade(
         # 执行升级命令
         # 命令执行成功，将包名添加到成功列表
         # 命令执行失败，将包名和错误信息添加到失败列表
-        success, msg = execute('install', [package, '--upgrade'], timeout=timeout, mirrors=mirrors)
+        success, msg = execute("install", [package, "--upgrade"], timeout=timeout, mirrors=mirrors)
         if success:
             success_list.append(package)
         else:
@@ -199,7 +199,7 @@ def uninstall(
     """
     # 单个包卸载
     if isinstance(packages, str):
-        return execute('uninstall', [packages, '-y'], timeout=timeout)
+        return execute("uninstall", [packages, "-y"], timeout=timeout)
     # 批量包卸载
     success_list: list[str] = []
     fail_list: list[str] = []
@@ -207,7 +207,7 @@ def uninstall(
         # 执行卸载命令
         # 命令执行成功，将包名添加到成功列表
         # 命令执行失败，将包名和错误信息添加到失败列表
-        success, msg = execute('uninstall', [package, '-y'], timeout=timeout)
+        success, msg = execute("uninstall", [package, "-y"], timeout=timeout)
         if success:
             success_list.append(package)
         else:

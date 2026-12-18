@@ -51,7 +51,7 @@ class OcrCfg:
     """
 
     engine_type: str | None = None
-    lang: str = 'ch'
+    lang: str = "ch"
     gpu: bool = False
     cpu_threads: int | None = None
     # 方向/角度分类（det→cls→rec 流水线的 cls 环节）：检测每个文本行是否 180° 颠倒，

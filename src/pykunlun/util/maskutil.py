@@ -28,8 +28,8 @@ from typing import Any
 
 from pykunlun.data.mask import Masker, MaskManager
 
-# region ======== 命令行密码脱敏策略 ========
 
+# region ======== 命令行密码脱敏策略 ========
 class CommandPasswordMasker(Masker[list[str]]):
     """
     命令行密码脱敏策略（``Masker[List[str]]``）。
@@ -49,8 +49,7 @@ class CommandPasswordMasker(Masker[list[str]]):
     占位符为其重复 3 次）。
     """
 
-    def __init__(self, name: str = 'cmd_password', priority: int = 300,
-                 mask_placeholder: str | None = None) -> None:
+    def __init__(self, name: str = "cmd_password", priority: int = 300, mask_placeholder: str | None = None) -> None:
         """
         Args:
             name: 策略名，默认 ``'cmd_password'``。
@@ -63,14 +62,14 @@ class CommandPasswordMasker(Masker[list[str]]):
         # 仅登记确认用紧凑短形式传密码的工具；pg 家族（``-p`` 为端口）不登记。
         # 可通过 :meth:`register_flag` 扩展。
         self._tool_flags: dict[str, frozenset[str]] = {
-            'mysqldump': frozenset({'-p'}),
-            'mysql': frozenset({'-p'}),
-            'mariadb-dump': frozenset({'-p'}),
-            'mariadb': frozenset({'-p'}),
+            "mysqldump": frozenset({"-p"}),
+            "mysql": frozenset({"-p"}),
+            "mariadb-dump": frozenset({"-p"}),
+            "mariadb": frozenset({"-p"}),
         }
         # ``--password=`` 长形式密码参数前缀集合（跨工具通用，命中即始终屏蔽）。
         # 可通过 :meth:`register_password_prefix` 扩展。
-        self._password_long_prefixes: list[str] = ['--password=']
+        self._password_long_prefixes: list[str] = ["--password="]
 
     def _normalize_tool_name(self, cmd0: str) -> str:
         """
@@ -83,8 +82,8 @@ class CommandPasswordMasker(Masker[list[str]]):
             规范化后的工具名（如 ``mysqldump``）。
         """
         name = os.path.basename(cmd0)
-        if name.lower().endswith('.exe'):
-            name = name[:-len('.exe')]
+        if name.lower().endswith(".exe"):
+            name = name[: -len(".exe")]
         return name.lower()
 
     def register_flag(self, tool: str, flags: Iterable[str]) -> None:
@@ -114,8 +113,7 @@ class CommandPasswordMasker(Masker[list[str]]):
 
     def support(self, value: list[str]) -> bool:
         """
-        仅认领"确有密码参数"的命令列表（类型 + 内容探测；且为 :meth:`apply` 屏蔽目标
-        的超集，避免自动探测漏脱敏）。
+        仅认领"确有密码参数"的命令列表（类型 + 内容探测；且为 :meth:`apply` 屏蔽目标的超集，避免自动探测漏脱敏）。
 
         命中以下任一即认领：
 
@@ -129,8 +127,7 @@ class CommandPasswordMasker(Masker[list[str]]):
         if not isinstance(value, list) or not value:
             return False
         # 长形式前缀命中（跨工具通用）
-        if any(part.startswith(p) for part in value
-               for p in self._password_long_prefixes):
+        if any(part.startswith(p) for part in value for p in self._password_long_prefixes):
             return True
         # 紧凑短形式：工具已登记且任一段命中其某 flag
         flags = self._tool_flags.get(self._normalize_tool_name(value[0]), frozenset())
@@ -148,31 +145,31 @@ class CommandPasswordMasker(Masker[list[str]]):
         """
         placeholder = self.mask_placeholder * 3
         parts = list(cmd)
-        flags: frozenset[str] = (self._tool_flags.get(self._normalize_tool_name(parts[0]), frozenset())
-                                 if parts else frozenset())
+        flags: frozenset[str] = (
+            self._tool_flags.get(self._normalize_tool_name(parts[0]), frozenset()) if parts else frozenset()
+        )
 
         masked: list[str] = []
         for part in parts:
-            long_hit = next((p for p in self._password_long_prefixes
-                             if part.startswith(p)), None)
+            long_hit = next((p for p in self._password_long_prefixes if part.startswith(p)), None)
             if long_hit is not None:
-                masked.append(f'{long_hit}{placeholder}')
+                masked.append(f"{long_hit}{placeholder}")
                 continue
             # 紧凑短形式：命中已注册前缀且其后有附加值（len>len(flag)）才屏蔽；
             # 多个前缀同时命中时取最长的——flags 是 frozenset，遍历顺序不定，不能取“第一个”
             matched = (f for f in flags if part.startswith(f) and len(part) > len(f))
             hit = max(matched, key=len, default=None)
             if hit is not None:
-                masked.append(f'{hit}{placeholder}')
+                masked.append(f"{hit}{placeholder}")
             else:
                 masked.append(part)
         return masked
+
 
 # endregion
 
 
 # region ======== 环境变量脱敏策略 ========
-
 class EnvMasker(Masker[dict[str, str]]):
     """
     环境变量脱敏策略（``Masker[Dict[str, str]]``）。
@@ -186,9 +183,13 @@ class EnvMasker(Masker[dict[str, str]]):
     （名 ``'env'``）后，:func:`mask` 传入环境变量字典即可自动脱敏。
     """
 
-    def __init__(self, name: str = 'env', priority: int = 300,
-                 sensitive_keys: Iterable[str] | None = None,
-                 mask_placeholder: str | None = None) -> None:
+    def __init__(
+        self,
+        name: str = "env",
+        priority: int = 300,
+        sensitive_keys: Iterable[str] | None = None,
+        mask_placeholder: str | None = None,
+    ) -> None:
         """
         Args:
             name: 策略名，默认 ``'env'``。
@@ -200,7 +201,7 @@ class EnvMasker(Masker[dict[str, str]]):
         """
         super().__init__(name, priority, mask_placeholder)
         if sensitive_keys is None:
-            sensitive_keys = {'PGPASSWORD', 'MYSQL_PWD', 'PGPASSFILE'}
+            sensitive_keys = {"PGPASSWORD", "MYSQL_PWD", "PGPASSFILE"}
         self._sensitive_upper: frozenset[str] = frozenset(k.upper() for k in sensitive_keys)
 
     def register_sensitive_key(self, *keys: str) -> None:
@@ -232,14 +233,13 @@ class EnvMasker(Masker[dict[str, str]]):
         if not env:
             return {}
         placeholder = self.mask_placeholder * 3
-        return {k: (placeholder if k.upper() in self._sensitive_upper else v)
-                for k, v in env.items()}
+        return {k: (placeholder if k.upper() in self._sensitive_upper else v) for k, v in env.items()}
+
 
 # endregion
 
 
 # region ======== 默认管理器 + 脱敏门面 ========
-
 #: 默认脱敏管理器。``MaskManager()`` 已自动注册全部内置数据策略（phone/idcard/bankcard/
 #: email/name/default），此处追加命令行与环境变量两个工具型策略。
 mask_manager = MaskManager()
@@ -248,7 +248,8 @@ mask_manager.register_masker(EnvMasker())
 
 
 def register_masker(masker: Masker[Any]) -> Masker[Any] | None:
-    """注册一个策略到 :data:`mask_manager`（转发，按策略名存放，允许覆盖同名）。
+    """
+    注册一个策略到 :data:`mask_manager`（转发，按策略名存放，允许覆盖同名）。
 
     Returns:
         被覆盖的旧策略；无旧值时为 ``None``。
@@ -341,5 +342,6 @@ def mask_by_name(name: str, value: Any) -> Any:
         KeyError: 策略未注册时抛出。
     """
     return mask_manager.mask_by_name(name, value)
+
 
 # endregion

@@ -10,7 +10,7 @@ import sys
 import threading
 from collections.abc import Callable
 from importlib.metadata import PackageNotFoundError, version
-from typing import Any, Optional
+from typing import Any
 
 from pykunlun.cli.command import Command, CommandNotFoundError, HelpCommand
 from pykunlun.cli.context import CliContext, cli_context_holder
@@ -28,7 +28,7 @@ def _format_help_hint(help_name: str) -> str:
     """
     caller_pkg = pkginfo.get_caller_top_package_name()
     try:
-        has_main_entry = importlib.util.find_spec(f'{caller_pkg}.__main__') is not None
+        has_main_entry = importlib.util.find_spec(f"{caller_pkg}.__main__") is not None
     except (ImportError, ValueError):
         has_main_entry = False
     if has_main_entry:
@@ -55,6 +55,7 @@ class CommandManager:
         # 帮助命令实例（独立于 _commands，不通过 register 注册）
         self._help_command: HelpCommand | None = HelpCommand(self)
 
+    # region ======== 注册表维护 ========
     def register(self, command: Command) -> None:
         """
         注册命令。
@@ -116,7 +117,10 @@ class CommandManager:
                 # 移除命令实例
                 del self._commands[name_lower]
 
-    def get_help_command(self) -> Optional['HelpCommand']:
+    # endregion
+
+    # region ======== 帮助命令 ========
+    def get_help_command(self) -> HelpCommand | None:
         """
         获取帮助命令实例。
 
@@ -145,6 +149,9 @@ class CommandManager:
             # 设置帮助命令实例
             self._help_command = command
 
+    # endregion
+
+    # region ======== 清理与查询 ========
     def clear(self) -> None:
         """
         清空所有已注册的命令。
@@ -198,6 +205,9 @@ class CommandManager:
             # 返回所有命令
             return commands
 
+    # endregion
+
+    # region ======== 命令行入口 ========
     def _execute_command(self, ctx: CliContext) -> Any:
         """
         执行命令（私有；按 ``ctx.command_name`` 查找并执行）。
@@ -294,3 +304,5 @@ class CommandManager:
         except PackageNotFoundError:
             pkg_version = "(版本未知)"
         print(f"{pkg} {pkg_version}")
+
+    # endregion

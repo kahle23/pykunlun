@@ -8,5 +8,5 @@
 from .byte_unit import ByteUnit
 
 __all__ = [
-    'ByteUnit',
+    "ByteUnit",
 ]

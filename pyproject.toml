@@ -53,6 +53,10 @@ ignore_missing_imports = true
 
 [tool.ruff]
 target-version = "py310"
+# docs/*.md 里的 Python 代码块是面向阅读的示例（行尾注释手工对齐、示例语句之间不加空行）；
+# ruff 0.17 起 `ruff format` 会连 Markdown 代码块一并格式化（压平对齐注释、强插空行），
+# 故将 docs 排除出 ruff 的检查与格式化范围。
+extend-exclude = ["docs"]
 # 行宽策略：期望 100，硬上限 120（E501 据此报错）。
 # 多出的 20 为预留冗余，给中文 docstring、长标识符、不可拆分的 URL 留缓冲，
 # 避免为凑 100 而生硬折行；新代码仍以 100 为目标，100–120 之间可容忍。

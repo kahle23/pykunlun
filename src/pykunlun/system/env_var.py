@@ -20,11 +20,10 @@ from abc import ABC, abstractmethod
 
 # 环境变量写入范围常量（set_var 的 scope 参数取值）
 SCOPE_SYSTEM = 1  # 系统级环境变量
-SCOPE_USER = 2    # 用户级环境变量
+SCOPE_USER = 2  # 用户级环境变量
 
 
 # region ======== 策略抽象基类 ========
-
 class EnvVarService(ABC):
     """
     环境变量管理策略抽象基类。
@@ -127,7 +126,6 @@ class EnvVarService(ABC):
 
 
 # region ======== 环境变量服务管理器（共享注册表） ========
-
 class EnvVarManager:
     """
     环境变量服务管理器（平台注册表）。
@@ -162,7 +160,9 @@ class EnvVarManager:
 
     @staticmethod
     def _current_platform() -> str:
-        """获取当前系统的平台标识。"""
+        """
+        获取当前系统的平台标识。
+        """
         return "windows" if _platform.system().lower() == "windows" else "unix"
 
     def register_service(self, platform: str, service: EnvVarService) -> None:
@@ -212,8 +212,7 @@ class EnvVarManager:
         if not service:
             supported = ", ".join(self._registry.keys()) or "（无）"
             raise ValueError(
-                f"不支持的平台: {platform}，已注册的平台: {supported}；"
-                f"请先通过 register_service() 注册对应平台的实现"
+                f"不支持的平台: {platform}，已注册的平台: {supported}；请先通过 register_service() 注册对应平台的实现"
             )
         return service
 
@@ -225,5 +224,6 @@ class EnvVarManager:
             平台标识列表。
         """
         return list(self._registry.keys())
+
 
 # endregion

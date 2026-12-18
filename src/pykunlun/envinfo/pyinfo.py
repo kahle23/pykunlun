@@ -11,8 +11,8 @@ Python 解释器信息模块。
 import sys
 import sysconfig
 
-# region ======== Python 解释器 ========
 
+# region ======== Python 解释器 ========
 def get_python_executable() -> str:
     """
     获取当前 Python 解释器的可执行文件路径。

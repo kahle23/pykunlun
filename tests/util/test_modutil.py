@@ -25,7 +25,7 @@ from pykunlun.system import pip
 from pykunlun.util import modutil
 
 # 测试用模块名统一加此前缀，用毕好从 sys.modules 里整批清掉
-_PREFIX = 'lztest_'
+_PREFIX = "lztest_"
 
 
 @pytest.fixture
@@ -40,7 +40,7 @@ def modules_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Pat
         sys.modules.pop(name, None)
 
 
-def _stub_install(monkeypatch: pytest.MonkeyPatch, result: tuple[bool, str] = (True, 'stub')) -> list[str]:
+def _stub_install(monkeypatch: pytest.MonkeyPatch, result: tuple[bool, str] = (True, "stub")) -> list[str]:
     """
     把 pip.install 打桩：只记录被要求安装的包名并返回指定结果，不触网。
 
@@ -50,10 +50,10 @@ def _stub_install(monkeypatch: pytest.MonkeyPatch, result: tuple[bool, str] = (T
     calls: list[str] = []
 
     def fake_install(packages: str | list[str], *args: Any, **kwargs: Any) -> tuple[bool, str]:
-        calls.append(packages if isinstance(packages, str) else ','.join(packages))
+        calls.append(packages if isinstance(packages, str) else ",".join(packages))
         return result
 
-    monkeypatch.setattr(pip, 'install', fake_install)
+    monkeypatch.setattr(pip, "install", fake_install)
     return calls
 
 
@@ -65,28 +65,30 @@ def _make_lazy_host(root: Path, name: str, attrs: dict[str, object], via_helper:
     via_helper 为 True 时，加载器由另一个辅助函数转手创建，而不是在宿主顶层直接创建。
     name 须带 _PREFIX 前缀，才能被 modules_dir 用例夹具一并清掉。
     """
-    mapping = {attr: f'{name}.inner' for attr in attrs}
+    mapping = {attr: f"{name}.inner" for attr in attrs}
     if via_helper:
-        helper = f'{name}_helper'
-        (root / f'{helper}.py').write_text(
-            'from pykunlun.util import modutil\n\n\n'
-            f'def make() -> object:\n    return modutil.create_lazy_loader({mapping!r})\n',
-            encoding='utf-8')
-        init = f'from {helper} import make\n\n__getattr__ = make()\n'
+        helper = f"{name}_helper"
+        (root / f"{helper}.py").write_text(
+            "from pykunlun.util import modutil\n\n\n"
+            f"def make() -> object:\n    return modutil.create_lazy_loader({mapping!r})\n",
+            encoding="utf-8",
+        )
+        init = f"from {helper} import make\n\n__getattr__ = make()\n"
     else:
-        init = f'from pykunlun.util import modutil\n\n__getattr__ = modutil.create_lazy_loader({mapping!r})\n'
+        init = f"from pykunlun.util import modutil\n\n__getattr__ = modutil.create_lazy_loader({mapping!r})\n"
     pkg = root / name
     pkg.mkdir()
-    (pkg / '__init__.py').write_text(init, encoding='utf-8')
+    (pkg / "__init__.py").write_text(init, encoding="utf-8")
     # inner 用模块级 __getattr__ 暴露属性，并记录被读取的次数：加载器每走一遍，这里就加一
-    (pkg / 'inner.py').write_text(
-        'hits = 0\n\n\n'
-        f'_attrs = {attrs!r}\n\n\n'
-        'def __getattr__(attr):\n'
-        '    global hits\n'
-        '    hits += 1\n'
-        '    return _attrs[attr]\n',
-        encoding='utf-8')
+    (pkg / "inner.py").write_text(
+        "hits = 0\n\n\n"
+        f"_attrs = {attrs!r}\n\n\n"
+        "def __getattr__(attr):\n"
+        "    global hits\n"
+        "    hits += 1\n"
+        "    return _attrs[attr]\n",
+        encoding="utf-8",
+    )
 
 
 # region ======== 模块可导入 ========
@@ -96,12 +98,16 @@ class TestImportWhenAvailable:
     """
 
     def test_imported_without_install(self, modules_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        """直接返回模块对象，不触发安装。"""
-        (modules_dir / 'lztest_ok_mod.py').write_text('VALUE = 1\n', encoding='utf-8')
+        """
+        直接返回模块对象，不触发安装。
+        """
+        (modules_dir / "lztest_ok_mod.py").write_text("VALUE = 1\n", encoding="utf-8")
         calls = _stub_install(monkeypatch)
-        mod = modutil.import_module('lztest_ok_mod')
+        mod = modutil.import_module("lztest_ok_mod")
         assert mod.VALUE == 1
         assert calls == []
+
+
 # endregion
 
 
@@ -111,50 +117,54 @@ class TestImportWhenModuleMissing:
     缺的正是要导入的模块（或其顶级包）时才安装。
     """
 
-    def test_missing_module_installed_then_imported(
-        self, modules_dir: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """模块缺失：按 install_name 安装，安装后重新导入成功。"""
+    def test_missing_module_installed_then_imported(self, modules_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        """
+        模块缺失：按 install_name 安装，安装后重新导入成功。
+        """
         calls: list[str] = []
 
         def fake_install(packages: str | list[str], *args: Any, **kwargs: Any) -> tuple[bool, str]:
             assert isinstance(packages, str)
             calls.append(packages)
-            (modules_dir / 'lztest_new_mod.py').write_text('VALUE = 2\n', encoding='utf-8')
-            return (True, 'ok')
+            (modules_dir / "lztest_new_mod.py").write_text("VALUE = 2\n", encoding="utf-8")
+            return (True, "ok")
 
-        monkeypatch.setattr(pip, 'install', fake_install)
-        mod = modutil.import_module('lztest_new_mod', install_name='lztest-new-distro')
+        monkeypatch.setattr(pip, "install", fake_install)
+        mod = modutil.import_module("lztest_new_mod", install_name="lztest-new-distro")
         assert mod.VALUE == 2
-        assert calls == ['lztest-new-distro']
+        assert calls == ["lztest-new-distro"]
 
-    def test_missing_top_package_of_dotted_name(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """点分模块名缺的是顶级包：也算模块未安装，按 install_name 安装。"""
-        calls = _stub_install(monkeypatch, result=(False, 'no matching distribution'))
-        with pytest.raises(ImportError, match='安装'):
-            modutil.import_module('lztest_absent_pkg.sub', install_name='lztest_absent_pkg')
-        assert calls == ['lztest_absent_pkg']
+    def test_missing_top_package_of_dotted_name(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """
+        点分模块名缺的是顶级包：也算模块未安装，按 install_name 安装。
+        """
+        calls = _stub_install(monkeypatch, result=(False, "no matching distribution"))
+        with pytest.raises(ImportError, match="安装"):
+            modutil.import_module("lztest_absent_pkg.sub", install_name="lztest_absent_pkg")
+        assert calls == ["lztest_absent_pkg"]
 
-    def test_missing_submodule_of_installed_package(
-        self, modules_dir: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """包已安装但目标子模块缺失：子模块就是目标，照常按 install_name 安装。"""
-        pkg = modules_dir / 'lztest_ns_pkg'
+    def test_missing_submodule_of_installed_package(self, modules_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        """
+        包已安装但目标子模块缺失：子模块就是目标，照常按 install_name 安装。
+        """
+        pkg = modules_dir / "lztest_ns_pkg"
         pkg.mkdir()
-        (pkg / '__init__.py').write_text('', encoding='utf-8')
-        calls = _stub_install(monkeypatch, result=(False, 'no matching distribution'))
-        with pytest.raises(ImportError, match='安装'):
-            modutil.import_module('lztest_ns_pkg.plugin', install_name='lztest-ns-plugin')
-        assert calls == ['lztest-ns-plugin']
+        (pkg / "__init__.py").write_text("", encoding="utf-8")
+        calls = _stub_install(monkeypatch, result=(False, "no matching distribution"))
+        with pytest.raises(ImportError, match="安装"):
+            modutil.import_module("lztest_ns_pkg.plugin", install_name="lztest-ns-plugin")
+        assert calls == ["lztest-ns-plugin"]
 
     def test_install_failure_raises_import_error(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """安装失败：抛 ImportError，原始的缺模块错误挂在 __cause__ 上。"""
-        _stub_install(monkeypatch, result=(False, 'no matching distribution'))
-        with pytest.raises(ImportError, match='安装 lztest_absent_mod 失败') as excinfo:
-            modutil.import_module('lztest_absent_mod')
+        """
+        安装失败：抛 ImportError，原始的缺模块错误挂在 __cause__ 上。
+        """
+        _stub_install(monkeypatch, result=(False, "no matching distribution"))
+        with pytest.raises(ImportError, match="安装 lztest_absent_mod 失败") as excinfo:
+            modutil.import_module("lztest_absent_mod")
         assert isinstance(excinfo.value.__cause__, ModuleNotFoundError)
+
+
 # endregion
 
 
@@ -164,29 +174,32 @@ class TestImportWhenDependencyMissing:
     缺的是模块内部的依赖时，重装它无济于事，应原样抛出。
     """
 
-    def test_dependency_missing_not_installed(
-        self, modules_dir: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """不调 pip；抛出的错误指向真正缺失的那个依赖。"""
-        (modules_dir / 'lztest_needy_mod.py').write_text(
-            'import lztest_no_such_dependency\n', encoding='utf-8')
+    def test_dependency_missing_not_installed(self, modules_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        """
+        不调 pip；抛出的错误指向真正缺失的那个依赖。
+        """
+        (modules_dir / "lztest_needy_mod.py").write_text("import lztest_no_such_dependency\n", encoding="utf-8")
         calls = _stub_install(monkeypatch)
-        with pytest.raises(ModuleNotFoundError, match='lztest_no_such_dependency'):
-            modutil.import_module('lztest_needy_mod')
+        with pytest.raises(ModuleNotFoundError, match="lztest_no_such_dependency"):
+            modutil.import_module("lztest_needy_mod")
         assert calls == []
 
     def test_dotted_module_dependency_missing_not_installed(
         self, modules_dir: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """点分模块名同理。"""
-        pkg = modules_dir / 'lztest_pkg'
+        """
+        点分模块名同理。
+        """
+        pkg = modules_dir / "lztest_pkg"
         pkg.mkdir()
-        (pkg / '__init__.py').write_text('', encoding='utf-8')
-        (pkg / 'needy.py').write_text('import lztest_no_such_dependency\n', encoding='utf-8')
+        (pkg / "__init__.py").write_text("", encoding="utf-8")
+        (pkg / "needy.py").write_text("import lztest_no_such_dependency\n", encoding="utf-8")
         calls = _stub_install(monkeypatch)
-        with pytest.raises(ModuleNotFoundError, match='lztest_no_such_dependency'):
-            modutil.import_module('lztest_pkg.needy')
+        with pytest.raises(ModuleNotFoundError, match="lztest_no_such_dependency"):
+            modutil.import_module("lztest_pkg.needy")
         assert calls == []
+
+
 # endregion
 
 
@@ -197,55 +210,67 @@ class TestLazyLoaderCachesIntoHost:
     """
 
     def test_resolves_once_then_cached_in_host(self, modules_dir: Path) -> None:
-        """首次访问触发导入并缓存进宿主；之后访问不再触发导入。"""
-        _make_lazy_host(modules_dir, 'lztest_host', {'answer': 42})
-        host = importlib.import_module('lztest_host')
+        """
+        首次访问触发导入并缓存进宿主；之后访问不再触发导入。
+        """
+        _make_lazy_host(modules_dir, "lztest_host", {"answer": 42})
+        host = importlib.import_module("lztest_host")
         assert host.answer == 42
-        assert vars(host)['answer'] == 42
-        inner = importlib.import_module('lztest_host.inner')
+        assert vars(host)["answer"] == 42
+        inner = importlib.import_module("lztest_host.inner")
         assert inner.hits == 1
         assert host.answer == 42
         assert inner.hits == 1
 
     def test_modutil_stays_clean(self, modules_dir: Path) -> None:
-        """懒加载的属性不写进 modutil 的命名空间。"""
-        _make_lazy_host(modules_dir, 'lztest_host', {'answer': 42})
-        host = importlib.import_module('lztest_host')
+        """
+        懒加载的属性不写进 modutil 的命名空间。
+        """
+        _make_lazy_host(modules_dir, "lztest_host", {"answer": 42})
+        host = importlib.import_module("lztest_host")
         assert host.answer == 42
-        assert 'answer' not in vars(modutil)
+        assert "answer" not in vars(modutil)
 
-    def test_name_clashing_with_modutil_attribute(
-        self, modules_dir: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """懒加载名与 modutil 既有属性重名（如 log）：写进宿主，modutil 的原样保留。"""
-        _make_lazy_host(modules_dir, 'lztest_host', {'log': 'inner 的 log'})
-        host = importlib.import_module('lztest_host')
+    def test_name_clashing_with_modutil_attribute(self, modules_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        """
+        懒加载名与 modutil 既有属性重名（如 log）：写进宿主，modutil 的原样保留。
+        """
+        _make_lazy_host(modules_dir, "lztest_host", {"log": "inner 的 log"})
+        host = importlib.import_module("lztest_host")
         before = modutil.log
         # 万一回退，别让被覆盖的 modutil.log 连累后面的用例
-        monkeypatch.setattr(modutil, 'log', before)
-        assert host.log == 'inner 的 log'
+        monkeypatch.setattr(modutil, "log", before)
+        assert host.log == "inner 的 log"
         assert modutil.log is before
-        assert modutil.import_module('json') is json
+        assert modutil.import_module("json") is json
 
     def test_host_built_via_helper_function(self, modules_dir: Path) -> None:
-        """加载器经辅助函数转手创建（不在宿主顶层直接创建）：仍能找对宿主。"""
-        _make_lazy_host(modules_dir, 'lztest_host', {'answer': 7}, via_helper=True)
-        host = importlib.import_module('lztest_host')
+        """
+        加载器经辅助函数转手创建（不在宿主顶层直接创建）：仍能找对宿主。
+        """
+        _make_lazy_host(modules_dir, "lztest_host", {"answer": 7}, via_helper=True)
+        host = importlib.import_module("lztest_host")
         assert host.answer == 7
-        assert vars(host)['answer'] == 7
-        assert 'answer' not in vars(modutil)
+        assert vars(host)["answer"] == 7
+        assert "answer" not in vars(modutil)
 
     def test_unknown_attribute_raises(self, modules_dir: Path) -> None:
-        """未声明的属性抛 AttributeError。"""
-        _make_lazy_host(modules_dir, 'lztest_host', {'answer': 42})
-        host = importlib.import_module('lztest_host')
-        with pytest.raises(AttributeError, match='nope'):
+        """
+        未声明的属性抛 AttributeError。
+        """
+        _make_lazy_host(modules_dir, "lztest_host", {"answer": 42})
+        host = importlib.import_module("lztest_host")
+        with pytest.raises(AttributeError, match="nope"):
             _ = host.nope
 
     def test_loader_not_attached_to_any_module(self) -> None:
-        """加载器没挂到模块上时照常返回值，不往任何地方写。"""
-        loader = modutil.create_lazy_loader({'loads': 'json'})
-        assert loader('loads') is json.loads
-        assert 'loads' not in vars(modutil)
-        assert 'loads' not in vars(sys.modules[__name__])
+        """
+        加载器没挂到模块上时照常返回值，不往任何地方写。
+        """
+        loader = modutil.create_lazy_loader({"loads": "json"})
+        assert loader("loads") is json.loads
+        assert "loads" not in vars(modutil)
+        assert "loads" not in vars(sys.modules[__name__])
+
+
 # endregion

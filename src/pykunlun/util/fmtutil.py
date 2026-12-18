@@ -50,5 +50,5 @@ def format_bytes(size: float, unit: ByteUnit | str | None = None) -> str:
     if isinstance(unit, str):
         unit = ByteUnit.from_str(unit)
 
-    value = size / (1024 ** unit.value)
+    value = size / (1024**unit.value)
     return f"{value:.1f} {unit.name}"

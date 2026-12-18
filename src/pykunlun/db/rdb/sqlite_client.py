@@ -10,7 +10,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, ClassVar
 
-from pykunlun.util import logutil
+from pykunlun.util import logutil, validation
 
 from .client import RdbClient
 
@@ -25,7 +25,7 @@ class SqliteClient(RdbClient):
     （``':memory:'`` 表示内存库），无需 host/port/username/password。
     """
 
-    db_type: ClassVar[str] = 'sqlite'
+    db_type: ClassVar[str] = "sqlite"
 
     def get_driver(self) -> ModuleType:
         """
@@ -53,12 +53,12 @@ class SqliteClient(RdbClient):
         db = self.cfg.database
         if db is None:
             raise ValueError("SQLite database 路径未配置")
-        if self.cfg.read_only and db != ':memory:':
+        if self.cfg.read_only and db != ":memory:":
             # Path.as_uri() 产出 file:/// 起头的合法 URI（含百分号编码，处理空格/中文/盘符），
             # 与 sqlite3 URI 连接兼容；pathname2url 因 nturl2path 3.14 起弃用而不再使用。
-            uri = Path(os.path.abspath(db)).as_uri() + '?mode=ro'
-            return {'database': uri, 'uri': True}
-        return {'database': db}
+            uri = Path(os.path.abspath(db)).as_uri() + "?mode=ro"
+            return {"database": uri, "uri": True}
+        return {"database": db}
 
     def _validate_and_prepare_cfg(self) -> None:
         """
@@ -70,8 +70,7 @@ class SqliteClient(RdbClient):
         Raises:
             ValueError: database 为空时抛出。
         """
-        from pykunlun.util import validation
-        validation.check_required_fields_not_empty(self.cfg, ['database'], '数据库配置')
+        validation.check_required_fields_not_empty(self.cfg, ["database"], "数据库配置")
 
     def is_connection_open(self, connection: Any) -> bool:
         """

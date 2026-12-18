@@ -24,7 +24,8 @@ onnxruntime 时，首次实例化会通过 ``pykunlun.system.pip`` **自动安�
 
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from pykunlun.util import logutil
+from pykunlun.system import pip as kl_pip
+from pykunlun.util import logutil, modutil
 
 from .engine import OcrEngine
 from .model import OcrCfg, OcrResult
@@ -74,10 +75,9 @@ class RapidOcr(OcrEngine):
             可手动 ``pip install pykunlun[rapidocr]`` 或 ``pip install rapidocr onnxruntime``。
     """
 
-    engine_type: ClassVar[str] = 'rapid'
+    engine_type: ClassVar[str] = "rapid"
 
     # region ======== 构造 ========
-
     def __init__(self, cfg: OcrCfg | None = None) -> None:
         """
         Args:
@@ -85,20 +85,16 @@ class RapidOcr(OcrEngine):
                 传入时 ``engine_type`` 字段省略或为 ``'rapid'`` 均可。
         """
         if cfg is None:
-            cfg = OcrCfg(engine_type='rapid')
+            cfg = OcrCfg(engine_type="rapid")
         super().__init__(cfg)
 
         # 先以 find_spec 探测（零 import 副作用），缺谁装谁；都已装则直接导入。
         # onnxruntime 是 rapidocr 的默认推理后端，缺失时与 rapidocr 一并安装。
-        from pykunlun.util import modutil
-
-        missing = [p for p in ('rapidocr', 'onnxruntime') if not modutil.is_installed(p)]
+        missing = [p for p in ("rapidocr", "onnxruntime") if not modutil.is_installed(p)]
         if missing:
             # 缺依赖自动安装（与 baibao EasyOcr / PaddleOcr 同策略），
             # 走 kunlun pip 工具的镜像顺序（DEFAULT_MIRRORS）；已装的包 pip 会跳过。
-            from pykunlun.system import pip as kl_pip
-
-            _ok, _fail = kl_pip.install(['rapidocr', 'onnxruntime'])
+            _ok, _fail = kl_pip.install(["rapidocr", "onnxruntime"])
             if _fail:
                 raise ImportError(
                     f"rapidocr / onnxruntime 未安装，自动安装失败: {_fail}\n"
@@ -115,8 +111,7 @@ class RapidOcr(OcrEngine):
     # endregion
 
     # region ======== OcrEngine 实现 ========
-
-    def _recognize_array(self, image: 'npt.NDArray[Any]') -> list[OcrResult]:
+    def _recognize_array(self, image: "npt.NDArray[Any]") -> list[OcrResult]:
         """
         调用 RapidOCR 识别图像数组。
 
@@ -135,9 +130,9 @@ class RapidOcr(OcrEngine):
         """
         result = self._engine(image, use_cls=self._use_cls)
 
-        boxes = getattr(result, 'boxes', None)
-        txts = getattr(result, 'txts', None) or ()
-        scores = getattr(result, 'scores', None) or ()
+        boxes = getattr(result, "boxes", None)
+        txts = getattr(result, "txts", None) or ()
+        scores = getattr(result, "scores", None) or ()
 
         if boxes is None or len(txts) == 0:
             return []
@@ -149,7 +144,7 @@ class RapidOcr(OcrEngine):
                 bbox = [(int(p[0]), int(p[1])) for p in boxes[i]]
             else:
                 bbox = []
-            out.append(OcrResult(text=text or '', bbox=bbox, confidence=confidence))
+            out.append(OcrResult(text=text or "", bbox=bbox, confidence=confidence))
         return out
 
     # endregion

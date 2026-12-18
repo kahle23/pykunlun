@@ -17,15 +17,15 @@ from .mask import (
 )
 
 __all__ = [
-    'BankCardMasker',
-    'Cache',
-    'CacheManager',
-    'EmailMasker',
-    'IdCardMasker',
-    'MaskManager',
-    'Masker',
-    'MemoryCache',
-    'NameMasker',
-    'PhoneMasker',
-    'UniversalMasker',
+    "BankCardMasker",
+    "Cache",
+    "CacheManager",
+    "EmailMasker",
+    "IdCardMasker",
+    "MaskManager",
+    "Masker",
+    "MemoryCache",
+    "NameMasker",
+    "PhoneMasker",
+    "UniversalMasker",
 ]

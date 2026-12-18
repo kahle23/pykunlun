@@ -68,13 +68,13 @@ class OssManager(RegistryManager[OssClient, OssCfg]):
 
     # region ======== 注册表词汇常量与 API 别名（骨架见 RegistryManager） ========
     # 词汇常量驱动基座报错文案与校验基准（逐条语义见 RegistryManager 模块 docstring）
-    TYPE_ATTR = 'oss_type'
+    TYPE_ATTR = "oss_type"
     # OssClient 是抽象基类，mypy type-abstract 规则禁止抽象类赋给 type[OssClient]，
     # 故按基座原样声明 type[Any]（仅用于 issubclass 校验与报错文案，无精度损失）
     ITEM_BASE: ClassVar[type[Any]] = OssClient
     CFG_CLS: ClassVar[type[OssCfg]] = OssCfg
-    REGISTER_CLASS_METHOD_NAME = 'register_client_class'
-    REGISTER_INSTANCE_METHOD_NAME = 'register_client'
+    REGISTER_CLASS_METHOD_NAME = "register_client_class"
+    REGISTER_INSTANCE_METHOD_NAME = "register_client"
 
     # 既有公共 API 名以别名保持不变（从特化后的基类取方法，保签名完整特化）；
     register_client_class = RegistryManager[OssClient, OssCfg].register_class
@@ -88,9 +88,15 @@ class OssManager(RegistryManager[OssClient, OssCfg]):
     # endregion
 
     # region ======== 操作便捷方法（写）（透传 OssClient，附加 name 参数） ========
-    def put_object(self, key: str, data: bytes | str, content_type: str | None = None,
-                   metadata: dict[str, str] | None = None,
-                   bucket: str | None = None, name: str | None = None) -> None:
+    def put_object(
+        self,
+        key: str,
+        data: bytes | str,
+        content_type: str | None = None,
+        metadata: dict[str, str] | None = None,
+        bucket: str | None = None,
+        name: str | None = None,
+    ) -> None:
         """
         写入对象（透传 :meth:`OssClient.put_object`）。
 
@@ -104,8 +110,7 @@ class OssManager(RegistryManager[OssClient, OssCfg]):
         """
         self.get_client(name).put_object(key, data, content_type, metadata, bucket)
 
-    def delete_object(self, key: str, bucket: str | None = None,
-                      name: str | None = None) -> None:
+    def delete_object(self, key: str, bucket: str | None = None, name: str | None = None) -> None:
         """
         删除对象，幂等（透传 :meth:`OssClient.delete_object`）。
 
@@ -116,8 +121,14 @@ class OssManager(RegistryManager[OssClient, OssCfg]):
         """
         self.get_client(name).delete_object(key, bucket)
 
-    def copy_object(self, src_key: str, dst_key: str, bucket: str | None = None,
-                    dst_bucket: str | None = None, name: str | None = None) -> None:
+    def copy_object(
+        self,
+        src_key: str,
+        dst_key: str,
+        bucket: str | None = None,
+        dst_bucket: str | None = None,
+        name: str | None = None,
+    ) -> None:
         """
         复制对象（透传 :meth:`OssClient.copy_object`，支持跨桶）。
 
@@ -130,8 +141,14 @@ class OssManager(RegistryManager[OssClient, OssCfg]):
         """
         self.get_client(name).copy_object(src_key, dst_key, bucket, dst_bucket)
 
-    def move_object(self, src_key: str, dst_key: str, bucket: str | None = None,
-                    dst_bucket: str | None = None, name: str | None = None) -> None:
+    def move_object(
+        self,
+        src_key: str,
+        dst_key: str,
+        bucket: str | None = None,
+        dst_bucket: str | None = None,
+        name: str | None = None,
+    ) -> None:
         """
         移动对象（透传 :meth:`OssClient.move_object`，支持跨桶）。
 
@@ -144,9 +161,15 @@ class OssManager(RegistryManager[OssClient, OssCfg]):
         """
         self.get_client(name).move_object(src_key, dst_key, bucket, dst_bucket)
 
-    def upload_file(self, key: str, local_path: str, content_type: str | None = None,
-                    metadata: dict[str, str] | None = None,
-                    bucket: str | None = None, name: str | None = None) -> None:
+    def upload_file(
+        self,
+        key: str,
+        local_path: str,
+        content_type: str | None = None,
+        metadata: dict[str, str] | None = None,
+        bucket: str | None = None,
+        name: str | None = None,
+    ) -> None:
         """
         上传本地文件为对象（透传 :meth:`OssClient.upload_file`）。
 
@@ -159,11 +182,11 @@ class OssManager(RegistryManager[OssClient, OssCfg]):
             name: 实例名称，省略时使用 :attr:`DEFAULT_INSTANCE_NAME`。
         """
         self.get_client(name).upload_file(key, local_path, content_type, metadata, bucket)
+
     # endregion
 
     # region ======== 操作便捷方法（读）（透传 OssClient，附加 name 参数） ========
-    def get_object(self, key: str, bucket: str | None = None,
-                   name: str | None = None) -> bytes:
+    def get_object(self, key: str, bucket: str | None = None, name: str | None = None) -> bytes:
         """
         读取对象内容字节（透传 :meth:`OssClient.get_object`）。
 
@@ -177,9 +200,9 @@ class OssManager(RegistryManager[OssClient, OssCfg]):
         """
         return self.get_client(name).get_object(key, bucket)
 
-    def get_object_text(self, key: str, encoding: str = 'utf-8',
-                        bucket: str | None = None,
-                        name: str | None = None) -> str:
+    def get_object_text(
+        self, key: str, encoding: str = "utf-8", bucket: str | None = None, name: str | None = None
+    ) -> str:
         """
         读取对象文本（透传 :meth:`OssClient.get_object_text`）。
 
@@ -195,8 +218,7 @@ class OssManager(RegistryManager[OssClient, OssCfg]):
         """
         return self.get_client(name).get_object_text(key, encoding, bucket)
 
-    def exists(self, key: str, bucket: str | None = None,
-               name: str | None = None) -> bool:
+    def exists(self, key: str, bucket: str | None = None, name: str | None = None) -> bool:
         """
         判断对象是否存在（透传 :meth:`OssClient.exists`）。
 
@@ -207,8 +229,7 @@ class OssManager(RegistryManager[OssClient, OssCfg]):
         """
         return self.get_client(name).exists(key, bucket)
 
-    def stat(self, key: str, bucket: str | None = None,
-             name: str | None = None) -> ObjectStat | None:
+    def stat(self, key: str, bucket: str | None = None, name: str | None = None) -> ObjectStat | None:
         """
         读取对象元信息（透传 :meth:`OssClient.stat`）。
 
@@ -223,9 +244,9 @@ class OssManager(RegistryManager[OssClient, OssCfg]):
         """
         return self.get_client(name).stat(key, bucket)
 
-    def list_objects(self, prefix: str = '', delimiter: str | None = None,
-                     bucket: str | None = None,
-                     name: str | None = None) -> list[ObjectStat]:
+    def list_objects(
+        self, prefix: str = "", delimiter: str | None = None, bucket: str | None = None, name: str | None = None
+    ) -> list[ObjectStat]:
         """
         列举对象元信息（透传 :meth:`OssClient.list_objects`）。
 
@@ -237,9 +258,9 @@ class OssManager(RegistryManager[OssClient, OssCfg]):
         """
         return self.get_client(name).list_objects(prefix, delimiter, bucket)
 
-    def list_keys(self, prefix: str = '', delimiter: str | None = None,
-                  bucket: str | None = None,
-                  name: str | None = None) -> list[str]:
+    def list_keys(
+        self, prefix: str = "", delimiter: str | None = None, bucket: str | None = None, name: str | None = None
+    ) -> list[str]:
         """
         列举对象键（透传 :meth:`OssClient.list_keys`）。
 
@@ -251,8 +272,7 @@ class OssManager(RegistryManager[OssClient, OssCfg]):
         """
         return self.get_client(name).list_keys(prefix, delimiter, bucket)
 
-    def download_file(self, key: str, local_path: str, bucket: str | None = None,
-                      name: str | None = None) -> None:
+    def download_file(self, key: str, local_path: str, bucket: str | None = None, name: str | None = None) -> None:
         """
         下载对象到本地文件（透传 :meth:`OssClient.download_file`）。
 
@@ -267,9 +287,7 @@ class OssManager(RegistryManager[OssClient, OssCfg]):
         """
         self.get_client(name).download_file(key, local_path, bucket)
 
-    def presigned_url(self, key: str, expires: int = 3600,
-                      bucket: str | None = None,
-                      name: str | None = None) -> str:
+    def presigned_url(self, key: str, expires: int = 3600, bucket: str | None = None, name: str | None = None) -> str:
         """
         生成对象临时访问 URL（透传 :meth:`OssClient.presigned_url`）。
 
@@ -280,6 +298,7 @@ class OssManager(RegistryManager[OssClient, OssCfg]):
             name: 实例名称，省略时使用 :attr:`DEFAULT_INSTANCE_NAME`。
         """
         return self.get_client(name).presigned_url(key, expires, bucket)
+
     # endregion
 
     # region ======== 生命周期（透传 OssClient.close） ========
@@ -291,4 +310,5 @@ class OssManager(RegistryManager[OssClient, OssCfg]):
             name: 实例名称，省略时使用 :attr:`DEFAULT_INSTANCE_NAME`。
         """
         self.get_client(name).close()
+
     # endregion

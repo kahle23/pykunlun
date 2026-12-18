@@ -7,7 +7,6 @@ get/set/reset/using，按线程/asyncio Task 隔离。
 本模块不持有「当前上下文」全局态——上层按需 new 出自己的 holder，例如
 :mod:`pykunlun.cli` 用它承载「当前 :class:`~pykunlun.cli.CliContext`」。
 """
-from __future__ import annotations
 
 import contextlib
 import contextvars
@@ -42,13 +41,13 @@ class ContextHolder(Generic[T]):
             name: 内部 ``ContextVar`` 的名字，用于调试/回溯（多库共存时便于区分）。
             default: 未 set 时的默认值，默认 None。
         """
-        self._var: contextvars.ContextVar[T | None] = contextvars.ContextVar(
-            name, default=default
-        )
+        self._var: contextvars.ContextVar[T | None] = contextvars.ContextVar(name, default=default)
 
     @property
     def name(self) -> str:
-        """内部 ``ContextVar`` 的名字。"""
+        """
+        内部 ``ContextVar`` 的名字。
+        """
         return self._var.name
 
     def get(self) -> T | None:

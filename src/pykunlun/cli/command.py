@@ -82,7 +82,7 @@ class HelpCommand(Command):
     :meth:`full_help_text` 方法自定义帮助信息。未继承时使用默认帮助信息格式。
     """
 
-    def __init__(self, manager: 'CommandManager') -> None:
+    def __init__(self, manager: "CommandManager") -> None:
         """
         初始化帮助命令。
 
@@ -117,11 +117,7 @@ class HelpCommand(Command):
         Returns:
             str: 生成的帮助文本。
         """
-        return (
-            f"命令: {command.name}\n"
-            f"描述: {command.description}\n"
-            f"用法: {command.usage}"
-        )
+        return f"命令: {command.name}\n描述: {command.description}\n用法: {command.usage}"
 
     def full_help_text(self, commands: dict[str, Command]) -> str:
         """
@@ -139,11 +135,7 @@ class HelpCommand(Command):
             command_lines.append(f"    {cmd.name:<12} {cmd.description}")
         commands_text = "\n".join(command_lines)
         # 构建帮助文本
-        return (
-            f"可用命令:\n"
-            f"{commands_text}\n\n"
-            f"使用 {self.usage} 查看具体命令的详细用法"
-        )
+        return f"可用命令:\n{commands_text}\n\n使用 {self.usage} 查看具体命令的详细用法"
 
     def execute(self, ctx: CliContext) -> Any:
         # ctx.current_args 已不含命令名（被 command_name_parse 消费）；它是 help 的参数
@@ -170,4 +162,5 @@ class CommandNotFoundError(Exception):
 
     当尝试执行未注册的命令时抛出此异常。
     """
+
     pass

@@ -137,13 +137,11 @@ class OssClient(ABC):
             cfg.oss_type = self.oss_type
         elif cfg.oss_type != self.oss_type:
             raise ValueError(
-                f"存储类型不匹配：配置 oss_type={cfg.oss_type!r}，"
-                f"实现类 {type(self).__name__} 仅支持 {self.oss_type!r}"
+                f"存储类型不匹配：配置 oss_type={cfg.oss_type!r}，实现类 {type(self).__name__} 仅支持 {self.oss_type!r}"
             )
         # 全局键前缀：归一为 '' 或以 '/' 结尾的目录形态，供键合成/剥除使用
         # cfg.prefix 空白时归一为 ''；否则 normpath + '/' 组合为目录形态
-        self._prefix = (normpath(cfg.prefix) + '/'
-                        if cfg.prefix and cfg.prefix.strip() else '')
+        self._prefix = normpath(cfg.prefix) + "/" if cfg.prefix and cfg.prefix.strip() else ""
         # 构造即校验+补全：不同存储的必填字段与默认值不同，交由各实现判定
         self._validate_and_prepare_cfg()
 
@@ -164,15 +162,13 @@ class OssClient(ABC):
             AttributeError: 尝试给实例的 ``oss_type`` 赋值，或构造完成后再次给 ``cfg``
                 赋值时抛出。
         """
-        if name == 'oss_type':
+        if name == "oss_type":
             raise AttributeError(
-                f"{type(self).__name__}.oss_type 是实现类硬编码的类级常量，"
-                f"代表本类所属的存储类型，禁止运行时修改。"
+                f"{type(self).__name__}.oss_type 是实现类硬编码的类级常量，代表本类所属的存储类型，禁止运行时修改。"
             )
-        if name == 'cfg' and 'cfg' in self.__dict__:
+        if name == "cfg" and "cfg" in self.__dict__:
             raise AttributeError(
-                f"{type(self).__name__}.cfg 在构造完成后不可替换（绑定配置已经校验），"
-                f"如需变更配置请重新构造实例。"
+                f"{type(self).__name__}.cfg 在构造完成后不可替换（绑定配置已经校验），如需变更配置请重新构造实例。"
             )
         super().__setattr__(name, value)
 
@@ -190,6 +186,7 @@ class OssClient(ABC):
             ValueError: 必填字段为空或取值非法时抛出。
         """
         pass
+
     # endregion
 
     # region ======== 键预处理钩子 ========
@@ -212,6 +209,7 @@ class OssClient(ABC):
             ValueError: 默认实现下键为空时抛出。
         """
         return normpath(key)
+
     # endregion
 
     # region ======== 只读守卫 ========
@@ -229,9 +227,8 @@ class OssClient(ABC):
             PermissionError: ``cfg.read_only=True`` 时抛出。
         """
         if self.cfg.read_only:
-            raise PermissionError(
-                f"配置为只读（read_only=True），拒绝写操作: {op}"
-            )
+            raise PermissionError(f"配置为只读（read_only=True），拒绝写操作: {op}")
+
     # endregion
 
     # region ======== 桶解析 ========
@@ -270,6 +267,7 @@ class OssClient(ABC):
         if dst_bucket and dst_bucket.strip():
             return self._effective_bucket(dst_bucket)
         return src_bucket
+
     # endregion
 
     # region ======== 底层钩子（子类必须实现，首参桶名 + 物理键语义） ========
@@ -281,8 +279,14 @@ class OssClient(ABC):
     oss_type: ClassVar[str]
 
     @abstractmethod
-    def _put(self, bucket: str, key: str, data: BinaryIO, content_type: str | None = None,
-             metadata: dict[str, str] | None = None) -> None:
+    def _put(
+        self,
+        bucket: str,
+        key: str,
+        data: BinaryIO,
+        content_type: str | None = None,
+        metadata: dict[str, str] | None = None,
+    ) -> None:
         """
         写入对象（覆盖式）。子类必须实现。
 
@@ -388,12 +392,18 @@ class OssClient(ABC):
             FileNotFoundError: 源对象不存在时抛出。
         """
         pass
+
     # endregion
 
     # region ======== 可选钩子（子类按需覆盖） ========
-    def _upload_file(self, bucket: str, key: str, local_path: str,
-                     content_type: str | None = None,
-                     metadata: dict[str, str] | None = None) -> None:
+    def _upload_file(
+        self,
+        bucket: str,
+        key: str,
+        local_path: str,
+        content_type: str | None = None,
+        metadata: dict[str, str] | None = None,
+    ) -> None:
         """
         从本地文件上传对象。子类可覆盖以获得更优实现（如分片断点续传）。
 
@@ -409,7 +419,7 @@ class OssClient(ABC):
         Raises:
             FileNotFoundError: 本地文件不存在时抛出（由文件打开触发）。
         """
-        with open(local_path, 'rb') as f:
+        with open(local_path, "rb") as f:
             self._put(bucket, key, f, content_type, metadata)
 
     def _download_file(self, bucket: str, key: str, local_path: str) -> None:
@@ -430,7 +440,7 @@ class OssClient(ABC):
         # 先开流：键不存在时此处即抛，目标目录/文件不受影响
         with closing(self._get(bucket, key)) as src:
             fileutil.make_parent_dirs(local_path)
-            with open(local_path, 'wb') as dst:
+            with open(local_path, "wb") as dst:
                 shutil.copyfileobj(src, dst, 1024 * 1024)
 
     def _presigned_url(self, bucket: str, key: str, expires: int) -> str:
@@ -465,12 +475,18 @@ class OssClient(ABC):
         持有连接池等长期资源的实现应覆盖本方法。
         """
         pass
+
     # endregion
 
     # region ======== 公共接口（写） ========
-    def put_object(self, key: str, data: bytes | str, content_type: str | None = None,
-                   metadata: dict[str, str] | None = None,
-                   bucket: str | None = None) -> None:
+    def put_object(
+        self,
+        key: str,
+        data: bytes | str,
+        content_type: str | None = None,
+        metadata: dict[str, str] | None = None,
+        bucket: str | None = None,
+    ) -> None:
         """
         写入对象（覆盖式）。
 
@@ -490,9 +506,9 @@ class OssClient(ABC):
             PermissionError: 只读配置下抛出。
         """
         effective_bucket = self._effective_bucket(bucket)
-        self._ensure_writable('put_object')
+        self._ensure_writable("put_object")
         physical = join_path(self._prefix, self._prepare_key(key))
-        payload = data.encode('utf-8') if isinstance(data, str) else data
+        payload = data.encode("utf-8") if isinstance(data, str) else data
         self._put(effective_bucket, physical, BytesIO(payload), content_type, metadata)
         log.debug("put_object: %s (%d bytes)", physical, len(payload))
 
@@ -508,12 +524,10 @@ class OssClient(ABC):
             ValueError: 键非法或未指定桶时抛出。
             PermissionError: 只读配置下抛出。
         """
-        self._ensure_writable('delete_object')
-        self._delete(self._effective_bucket(bucket),
-                     join_path(self._prefix, self._prepare_key(key)))
+        self._ensure_writable("delete_object")
+        self._delete(self._effective_bucket(bucket), join_path(self._prefix, self._prepare_key(key)))
 
-    def copy_object(self, src_key: str, dst_key: str, bucket: str | None = None,
-                    dst_bucket: str | None = None) -> None:
+    def copy_object(self, src_key: str, dst_key: str, bucket: str | None = None, dst_bucket: str | None = None) -> None:
         """
         复制对象（服务端完成，不经过调用方内存；目标覆盖式）。
 
@@ -532,15 +546,16 @@ class OssClient(ABC):
         """
         src_b = self._effective_bucket(bucket)
         dst_b = self._effective_dst_bucket(dst_bucket, src_b)
-        self._ensure_writable('copy_object')
-        self._copy(src_b,
-                   join_path(self._prefix, self._prepare_key(src_key)),
-                   dst_b,
-                   join_path(self._prefix, self._prepare_key(dst_key)))
+        self._ensure_writable("copy_object")
+        self._copy(
+            src_b,
+            join_path(self._prefix, self._prepare_key(src_key)),
+            dst_b,
+            join_path(self._prefix, self._prepare_key(dst_key)),
+        )
         log.debug("copy_object: %s -> %s", src_key, dst_key)
 
-    def move_object(self, src_key: str, dst_key: str, bucket: str | None = None,
-                    dst_bucket: str | None = None) -> None:
+    def move_object(self, src_key: str, dst_key: str, bucket: str | None = None, dst_bucket: str | None = None) -> None:
         """
         移动对象（默认为复制 + 删除源；同存储内无原子性保证，子类可覆盖优化）。
 
@@ -559,16 +574,21 @@ class OssClient(ABC):
         """
         src_b = self._effective_bucket(bucket)
         dst_b = self._effective_dst_bucket(dst_bucket, src_b)
-        self._ensure_writable('move_object')
+        self._ensure_writable("move_object")
         physical_src = join_path(self._prefix, self._prepare_key(src_key))
         physical_dst = join_path(self._prefix, self._prepare_key(dst_key))
         self._copy(src_b, physical_src, dst_b, physical_dst)
         self._delete(src_b, physical_src)
         log.debug("move_object: %s -> %s", src_key, dst_key)
 
-    def upload_file(self, key: str, local_path: str, content_type: str | None = None,
-                    metadata: dict[str, str] | None = None,
-                    bucket: str | None = None) -> None:
+    def upload_file(
+        self,
+        key: str,
+        local_path: str,
+        content_type: str | None = None,
+        metadata: dict[str, str] | None = None,
+        bucket: str | None = None,
+    ) -> None:
         """
         上传本地文件为对象（覆盖式）。
 
@@ -587,13 +607,14 @@ class OssClient(ABC):
             FileNotFoundError: 本地文件不存在时抛出。
         """
         effective_bucket = self._effective_bucket(bucket)
-        self._ensure_writable('upload_file')
+        self._ensure_writable("upload_file")
         if content_type is None:
             content_type = mimetypes.guess_type(local_path)[0]
-        self._upload_file(effective_bucket,
-                          join_path(self._prefix, self._prepare_key(key)), local_path,
-                          content_type, metadata)
+        self._upload_file(
+            effective_bucket, join_path(self._prefix, self._prepare_key(key)), local_path, content_type, metadata
+        )
         log.debug("upload_file: %s <- %s", key, local_path)
+
     # endregion
 
     # region ======== 公共接口（读） ========
@@ -612,14 +633,14 @@ class OssClient(ABC):
             ValueError: 键非法或未指定桶时抛出。
             FileNotFoundError: 键不存在时抛出。
         """
-        with closing(self._get(self._effective_bucket(bucket),
-                               join_path(self._prefix, self._prepare_key(key)))) as stream:
+        with closing(
+            self._get(self._effective_bucket(bucket), join_path(self._prefix, self._prepare_key(key)))
+        ) as stream:
             data = stream.read()
         log.debug("get_object: %s (%d bytes)", key, len(data))
         return data
 
-    def get_object_text(self, key: str, encoding: str = 'utf-8',
-                        bucket: str | None = None) -> str:
+    def get_object_text(self, key: str, encoding: str = "utf-8", bucket: str | None = None) -> str:
         """
         读取对象内容并按指定编码解码为文本。
 
@@ -652,8 +673,7 @@ class OssClient(ABC):
         Raises:
             ValueError: 键非法或未指定桶时抛出。
         """
-        return self._head(self._effective_bucket(bucket),
-                          join_path(self._prefix, self._prepare_key(key))) is not None
+        return self._head(self._effective_bucket(bucket), join_path(self._prefix, self._prepare_key(key))) is not None
 
     def stat(self, key: str, bucket: str | None = None) -> ObjectStat | None:
         """
@@ -669,15 +689,15 @@ class OssClient(ABC):
         Raises:
             ValueError: 键非法或未指定桶时抛出。
         """
-        st = self._head(self._effective_bucket(bucket),
-                        join_path(self._prefix, self._prepare_key(key)))
+        st = self._head(self._effective_bucket(bucket), join_path(self._prefix, self._prepare_key(key)))
         if st is None:
             return None
         # 物理键元信息 → 逻辑键元信息：仅剥前缀，其余字段经 replace 原样透传
         return replace(st, key=sub_path(st.key, self._prefix))
 
-    def list_objects(self, prefix: str = '', delimiter: str | None = None,
-                     bucket: str | None = None) -> list[ObjectStat]:
+    def list_objects(
+        self, prefix: str = "", delimiter: str | None = None, bucket: str | None = None
+    ) -> list[ObjectStat]:
         """
         列举指定前缀下的对象元信息。
 
@@ -696,15 +716,13 @@ class OssClient(ABC):
         effective_bucket = self._effective_bucket(bucket)
         # 物理前缀：配置前缀（已是目录形态）+ 目录形态的列举前缀；
         # 空前缀时 join 仅为配置前缀本身（列举全部）
-        physical_prefix = (self._prefix + normpath(prefix) + '/'
-                           if prefix.strip() else self._prefix)
+        physical_prefix = self._prefix + normpath(prefix) + "/" if prefix.strip() else self._prefix
         stats = self._list(effective_bucket, physical_prefix, delimiter)
         # 仅剥前缀转为逻辑键，其余字段经 replace 原样透传；列举路径下
         # content_type/metadata 恒 None（列举接口不返回元数据），extra 按底层能力透传
         return [replace(st, key=sub_path(st.key, self._prefix)) for st in stats]
 
-    def list_keys(self, prefix: str = '', delimiter: str | None = None,
-                  bucket: str | None = None) -> list[str]:
+    def list_keys(self, prefix: str = "", delimiter: str | None = None, bucket: str | None = None) -> list[str]:
         """
         列举指定前缀下的对象键（:meth:`list_objects` 的轻量便捷版）。
 
@@ -734,12 +752,10 @@ class OssClient(ABC):
             ValueError: 键非法或未指定桶时抛出。
             FileNotFoundError: 键不存在时抛出。
         """
-        self._download_file(self._effective_bucket(bucket),
-                            join_path(self._prefix, self._prepare_key(key)), local_path)
+        self._download_file(self._effective_bucket(bucket), join_path(self._prefix, self._prepare_key(key)), local_path)
         log.debug("download_file: %s -> %s", key, local_path)
 
-    def presigned_url(self, key: str, expires: int = 3600,
-                      bucket: str | None = None) -> str:
+    def presigned_url(self, key: str, expires: int = 3600, bucket: str | None = None) -> str:
         """
         生成对象的临时访问 URL（下载语义）。
 
@@ -755,6 +771,8 @@ class OssClient(ABC):
             ValueError: 键非法或未指定桶时抛出。
             NotImplementedError: 当前实现不支持生成访问 URL 时抛出。
         """
-        return self._presigned_url(self._effective_bucket(bucket),
-                                   join_path(self._prefix, self._prepare_key(key)), expires)
+        return self._presigned_url(
+            self._effective_bucket(bucket), join_path(self._prefix, self._prepare_key(key)), expires
+        )
+
     # endregion

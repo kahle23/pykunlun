@@ -18,9 +18,11 @@ from pykunlun.ai.ocr import OcrCfg, OcrEngine, OcrManager, OcrResult
 
 
 class _StubOcr(OcrEngine):
-    """最小 stub 引擎：engine_type='stub'，识别恒定返回空（不触达任何重依赖）。"""
+    """
+    最小 stub 引擎：engine_type='stub'，识别恒定返回空（不触达任何重依赖）。
+    """
 
-    engine_type = 'stub'
+    engine_type = "stub"
 
     def _recognize_array(self, image: object) -> list[OcrResult]:
         del image
@@ -28,31 +30,29 @@ class _StubOcr(OcrEngine):
 
 
 # region ======== OcrEngine：engine_type 与不可变性 ========
-
-
 class TestOcrEngineEngineType:
-    def test_engine_type_derived_when_cfg_omits(self):
+    def test_engine_type_derived_when_cfg_omits(self) -> None:
         # cfg.engine_type 省略时由实现类常量推导并回填 cfg
         cfg = OcrCfg()
         eng = _StubOcr(cfg)
-        assert eng.engine_type == 'stub'
-        assert cfg.engine_type == 'stub'
+        assert eng.engine_type == "stub"
+        assert cfg.engine_type == "stub"
 
-    def test_engine_type_explicit_match_ok(self):
-        eng = _StubOcr(OcrCfg(engine_type='stub'))
-        assert eng.engine_type == 'stub'
+    def test_engine_type_explicit_match_ok(self) -> None:
+        eng = _StubOcr(OcrCfg(engine_type="stub"))
+        assert eng.engine_type == "stub"
 
-    def test_engine_type_mismatch_raises(self):
+    def test_engine_type_mismatch_raises(self) -> None:
         # 显式传入与实现类常量不一致 → 类型不匹配
-        with pytest.raises(ValueError, match='引擎类型不匹配'):
-            _StubOcr(OcrCfg(engine_type='another'))
+        with pytest.raises(ValueError, match="引擎类型不匹配"):
+            _StubOcr(OcrCfg(engine_type="another"))
 
-    def test_engine_type_immutable(self):
+    def test_engine_type_immutable(self) -> None:
         eng = _StubOcr(OcrCfg())
         with pytest.raises(AttributeError):
-            eng.engine_type = 'x'  # pyright: ignore[reportAttributeAccessIssue]
+            eng.engine_type = "x"  # type: ignore[misc]  # pyright: ignore[reportAttributeAccessIssue]
 
-    def test_cfg_immutable_after_construction(self):
+    def test_cfg_immutable_after_construction(self) -> None:
         eng = _StubOcr(OcrCfg())
         with pytest.raises(AttributeError):
             eng.cfg = OcrCfg()
@@ -60,71 +60,70 @@ class TestOcrEngineEngineType:
 
 # endregion
 
+
 # region ======== OcrManager：类注册表 + 工厂 + 实例别名 ========
-
-
 class TestOcrManager:
-    def test_register_engine_class_and_lookup(self):
+    def test_register_engine_class_and_lookup(self) -> None:
         m = OcrManager()
         m.register_engine_class(_StubOcr)
-        assert m.get_engine_class('stub') is _StubOcr
-        assert 'stub' in m.get_registered_engine_types()
+        assert m.get_engine_class("stub") is _StubOcr
+        assert "stub" in m.get_registered_engine_types()
 
-    def test_register_engine_class_case_insensitive(self):
+    def test_register_engine_class_case_insensitive(self) -> None:
         m = OcrManager()
         m.register_engine_class(_StubOcr)
-        assert m.get_engine_class('STUB') is _StubOcr
+        assert m.get_engine_class("STUB") is _StubOcr
 
-    def test_unregister_engine_class(self):
+    def test_unregister_engine_class(self) -> None:
         m = OcrManager()
         m.register_engine_class(_StubOcr)
-        assert m.unregister_engine_class('stub') is True
-        assert 'stub' not in m.get_registered_engine_types()
+        assert m.unregister_engine_class("stub") is True
+        assert "stub" not in m.get_registered_engine_types()
 
-    def test_register_engine_factory_from_cfg(self):
+    def test_register_engine_factory_from_cfg(self) -> None:
         m = OcrManager()
         m.register_engine_class(_StubOcr)
-        m.register_engine('default', OcrCfg(engine_type='stub'))
+        m.register_engine("default", OcrCfg(engine_type="stub"))
         eng = m.get_engine()
         assert isinstance(eng, _StubOcr)
-        assert 'default' in m.get_registered_engine_names()
+        assert "default" in m.get_registered_engine_names()
 
-    def test_register_engine_factory_unknown_type_raises(self):
+    def test_register_engine_factory_unknown_type_raises(self) -> None:
         m = OcrManager()
         m.register_engine_class(_StubOcr)
-        with pytest.raises(ValueError, match='未找到 engine_type'):
-            m.register_engine('x', OcrCfg(engine_type='missing'))
+        with pytest.raises(ValueError, match="未找到 engine_type"):
+            m.register_engine("x", OcrCfg(engine_type="missing"))
 
-    def test_register_engine_direct_instance(self):
+    def test_register_engine_direct_instance(self) -> None:
         m = OcrManager()
         eng = _StubOcr(OcrCfg())
-        m.register_engine('a', eng)
-        assert m.get_engine('a') is eng
+        m.register_engine("a", eng)
+        assert m.get_engine("a") is eng
 
-    def test_same_type_multiple_names_coexist(self):
+    def test_same_type_multiple_names_coexist(self) -> None:
         # "A 与定制版并存"：同 engine_type、不同配置，靠 name 别名区分
         m = OcrManager()
         m.register_engine_class(_StubOcr)
-        m.register_engine('default', OcrCfg(engine_type='stub', use_angle_cls=True))
-        m.register_engine('fast', OcrCfg(engine_type='stub', use_angle_cls=False))
-        assert isinstance(m.get_engine('default'), _StubOcr)
-        assert isinstance(m.get_engine('fast'), _StubOcr)
-        assert m.get_engine('default').cfg.use_angle_cls is True
-        assert m.get_engine('fast').cfg.use_angle_cls is False
+        m.register_engine("default", OcrCfg(engine_type="stub", use_angle_cls=True))
+        m.register_engine("fast", OcrCfg(engine_type="stub", use_angle_cls=False))
+        assert isinstance(m.get_engine("default"), _StubOcr)
+        assert isinstance(m.get_engine("fast"), _StubOcr)
+        assert m.get_engine("default").cfg.use_angle_cls is True
+        assert m.get_engine("fast").cfg.use_angle_cls is False
 
-    def test_get_engine_missing_raises(self):
+    def test_get_engine_missing_raises(self) -> None:
         m = OcrManager()
-        with pytest.raises(ValueError, match='未找到实例'):
-            m.get_engine('nope')
+        with pytest.raises(ValueError, match="未找到实例"):
+            m.get_engine("nope")
 
-    def test_unregister_engine(self):
+    def test_unregister_engine(self) -> None:
         m = OcrManager()
         m.register_engine_class(_StubOcr)
-        m.register_engine('default', OcrCfg(engine_type='stub'))
+        m.register_engine("default", OcrCfg(engine_type="stub"))
         assert m.unregister_engine() is True
-        assert 'default' not in m.get_registered_engine_names()
+        assert "default" not in m.get_registered_engine_names()
 
-    def test_config_loader_fallback(self):
+    def test_config_loader_fallback(self) -> None:
         loaded: list[str] = []
 
         def loader(mgr: OcrManager, name: str) -> None:
@@ -132,8 +131,8 @@ class TestOcrManager:
             mgr.register_engine(name, _StubOcr(OcrCfg()))
 
         m = OcrManager(config_loader=loader)
-        eng = m.get_engine('lazy')  # 首次未命中 → 触发 loader
-        assert loaded == ['lazy']
+        eng = m.get_engine("lazy")  # 首次未命中 → 触发 loader
+        assert loaded == ["lazy"]
         assert isinstance(eng, _StubOcr)
 
 

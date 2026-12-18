@@ -28,11 +28,10 @@ from typing import Any, Generic, TypeVar
 #: 同型）。注意：:class:`MaskManager` 的注册表需容纳不同 ``T`` 的策略，故在注册表边界
 #: 擦除为 ``Masker[Any]``（等同 Java 的 ``Masker<?>``），类型安全仅在每个策略类的定义
 #: 与直接使用处成立。
-T = TypeVar('T')
+T = TypeVar("T")
 
 
 # region ======== 脱敏策略抽象基类 ========
-
 class Masker(ABC, Generic[T]):
     """
     脱敏策略抽象基类：判断 + 处理（泛型 ``Masker[T]``）。
@@ -60,8 +59,9 @@ class Masker(ABC, Generic[T]):
             将其重复 3 次（``'***'``），:meth:`_mask_part` 按被掩码长度逐字符重复。
     """
 
-    def __init__(self, name: str | None = None, priority: int | None = None,
-                 mask_placeholder: str | None = None) -> None:
+    def __init__(
+        self, name: str | None = None, priority: int | None = None, mask_placeholder: str | None = None
+    ) -> None:
         """
         Args:
             name: 策略名（注册到 :class:`MaskManager` 的键）；为空或纯空白时抛出。
@@ -84,7 +84,7 @@ class Masker(ABC, Generic[T]):
         self.priority = priority
         # 校验并规范化占位符：为空时默认 ``'*'``
         if not mask_placeholder:
-            mask_placeholder = '*'
+            mask_placeholder = "*"
         self.mask_placeholder = mask_placeholder
 
     def __repr__(self) -> str:
@@ -98,12 +98,11 @@ class Masker(ABC, Generic[T]):
         Returns:
             形如 ``<PhoneMasker name='phone' priority=10>`` 的字符串。
         """
-        return f'<{type(self).__name__} name={self.name!r} priority={self.priority}>'
+        return f"<{type(self).__name__} name={self.name!r} priority={self.priority}>"
 
     def _mask_all(self, value: str) -> str:
         """
-        全量脱敏：将整段值替换为本实例 :attr:`mask_placeholder` 重复 3 次的结果
-        （默认 ``'***'``），不保留任何原文字符。
+        全量脱敏：将整段值替换为本实例 :attr:`mask_placeholder` 重复 3 次的结果（默认 ``'***'``），不保留任何原文字符。
 
         适用于密码、密钥、Token 等任何不应部分泄露的字段。无论原值长短、是否为空，
         一律返回占位符，表达"此处有值但已屏蔽"。
@@ -116,8 +115,7 @@ class Masker(ABC, Generic[T]):
         """
         return self.mask_placeholder * 3
 
-    def _mask_part(self, value: str, keep_first: int = 0,
-                   keep_last: int = 0) -> str:
+    def _mask_part(self, value: str, keep_first: int = 0, keep_last: int = 0) -> str:
         """
         中段脱敏：保留首尾各若干字符，中间替换为本实例的 :attr:`mask_placeholder`。
 
@@ -180,11 +178,11 @@ class Masker(ABC, Generic[T]):
         """
         raise NotImplementedError
 
+
 # endregion
 
 
 # region ======== 内置脱敏策略 ========
-
 class PhoneMasker(Masker[str]):
     """
     手机号脱敏策略。
@@ -193,10 +191,9 @@ class PhoneMasker(Masker[str]):
     中段 4 位以占位符逐字符替换，例如 ``13812345678`` → ``138****5678``。
     """
 
-    _RE = re.compile(r'^1\d{10}$')
+    _RE = re.compile(r"^1\d{10}$")
 
-    def __init__(self, name: str = 'phone', priority: int | None = None,
-                 mask_placeholder: str | None = None):
+    def __init__(self, name: str = "phone", priority: int | None = None, mask_placeholder: str | None = None):
         super().__init__(name, priority, mask_placeholder)
 
     def support(self, value: str) -> bool:
@@ -215,10 +212,9 @@ class IdCardMasker(Masker[str]):
     :class:`BankCardMasker`，以消歧同为 18 位数字的银行卡号。
     """
 
-    _RE = re.compile(r'^\d{17}[\dXx]$')
+    _RE = re.compile(r"^\d{17}[\dXx]$")
 
-    def __init__(self, name: str = 'idcard', priority: int = 200,
-                 mask_placeholder: str | None = None):
+    def __init__(self, name: str = "idcard", priority: int = 200, mask_placeholder: str | None = None):
         super().__init__(name, priority, mask_placeholder)
 
     def support(self, value: str) -> bool:
@@ -236,10 +232,9 @@ class BankCardMasker(Masker[str]):
     例如 ``6225881234567890`` → ``6225********7890``。
     """
 
-    _RE = re.compile(r'^\d{16,19}$')
+    _RE = re.compile(r"^\d{16,19}$")
 
-    def __init__(self, name: str = 'bankcard', priority: int | None = None,
-                 mask_placeholder: str | None = None):
+    def __init__(self, name: str = "bankcard", priority: int | None = None, mask_placeholder: str | None = None):
         super().__init__(name, priority, mask_placeholder)
 
     def support(self, value: str) -> bool:
@@ -258,17 +253,16 @@ class EmailMasker(Masker[str]):
     → ``a****@example.com``。
     """
 
-    _RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+    _RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
-    def __init__(self, name: str = 'email', priority: int | None = None,
-                 mask_placeholder: str | None = None):
+    def __init__(self, name: str = "email", priority: int | None = None, mask_placeholder: str | None = None):
         super().__init__(name, priority, mask_placeholder)
 
     def support(self, value: str) -> bool:
         return isinstance(value, str) and bool(self._RE.match(value))
 
     def apply(self, value: str) -> str:
-        at = value.find('@')
+        at = value.find("@")
         if at <= 0:
             # support 已保证有合法 @；此分支仅用于 mask_by_name 误用时稳健降级
             return self._mask_all(value)
@@ -284,10 +278,9 @@ class NameMasker(Masker[str]):
     避免误伤其他更确定的结构。
     """
 
-    _RE = re.compile(r'^[\u4e00-\u9fff]{2,4}$')
+    _RE = re.compile(r"^[\u4e00-\u9fff]{2,4}$")
 
-    def __init__(self, name: str = 'name', priority: int = 50,
-                 mask_placeholder: str | None = None):
+    def __init__(self, name: str = "name", priority: int = 50, mask_placeholder: str | None = None):
         super().__init__(name, priority, mask_placeholder)
 
     def support(self, value: str) -> bool:
@@ -308,8 +301,7 @@ class UniversalMasker(Masker[str]):
     "识别不了也脱敏"。非字符串值不归本策略兜底。
     """
 
-    def __init__(self, name: str | None = None, priority: int = 0,
-                 mask_placeholder: str | None = None):
+    def __init__(self, name: str | None = None, priority: int = 0, mask_placeholder: str | None = None):
         super().__init__(name, priority, mask_placeholder)
 
     def support(self, value: str) -> bool:
@@ -318,11 +310,11 @@ class UniversalMasker(Masker[str]):
     def apply(self, value: str) -> str:
         return self._mask_all(value)
 
+
 # endregion
 
 
 # region ======== 脱敏策略编排器 ========
-
 class MaskManager:
     """
     脱敏策略编排器：注册若干 :class:`Masker`，按内容自动探测脱敏或按名显式分发。
@@ -348,7 +340,7 @@ class MaskManager:
         self.register_masker(BankCardMasker())
         self.register_masker(EmailMasker())
         self.register_masker(NameMasker())
-        self.register_masker(UniversalMasker(name='default'))
+        self.register_masker(UniversalMasker(name="default"))
 
     def _resolve_name(self, name: str) -> str:
         """
@@ -488,5 +480,6 @@ class MaskManager:
         if masker is None:
             raise KeyError(name)
         return masker.apply(value)
+
 
 # endregion

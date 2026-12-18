@@ -119,11 +119,8 @@ class RdbBackupService(ABC):
             AttributeError: 尝试给实例的 ``db_type`` / ``tool_name`` / ``install_hint`` /
                 ``DEFAULT_TIMEOUT`` 赋值时抛出。
         """
-        if name in ('db_type', 'tool_name', 'install_hint', 'DEFAULT_TIMEOUT'):
-            raise AttributeError(
-                f"{type(self).__name__}.{name} 是实现类硬编码的类级常量，"
-                f"禁止运行时修改。"
-            )
+        if name in ("db_type", "tool_name", "install_hint", "DEFAULT_TIMEOUT"):
+            raise AttributeError(f"{type(self).__name__}.{name} 是实现类硬编码的类级常量，禁止运行时修改。")
         super().__setattr__(name, value)
 
     def _get_env(self, cfg: RdbCfg) -> dict[str, str] | None:
@@ -158,7 +155,6 @@ class RdbBackupService(ABC):
         return shutil.which(self.tool_name) is not None
 
     # region ======== 备份 ========
-
     @abstractmethod
     def _build_dump_command(self, cfg: RdbCfg, tables: list[str] | None = None, schema_only: bool = False) -> list[str]:
         """
@@ -281,7 +277,6 @@ class RdbBackupService(ABC):
     # endregion
 
     # region ======== 恢复 ========
-
     @abstractmethod
     def _build_restore_command(self, cfg: RdbCfg) -> list[str]:
         """

@@ -40,7 +40,8 @@ log = logutil.getLogger(__name__)
 
 
 def _iso(dt: datetime | None) -> str | None:
-    """datetime → ISO 字符串（None 直通），供时间列落库。
+    """
+    datetime → ISO 字符串（None 直通），供时间列落库。
 
     Python 3.12 起默认 datetime→SQLite 适配器已弃用，故显式序列化为 ISO 字符串；
     ISO 格式按字典序即为时间序，便于 ``ORDER BY`` 与超时比较。
@@ -205,8 +206,10 @@ class SqlitePlanTaskService(PlanTaskService):
         log.info("SqlitePlanTaskService 已初始化 5 张 plan_task_* 表 (db=%s)", self._db_path)
 
     def _migrate(self, conn: sqlite3.Connection) -> None:
-        """轻量补列迁移：CREATE TABLE IF NOT EXISTS 不会给已存在的表补新列，
-        此处按 ``PRAGMA table_info`` 探测缺列并 ALTER（0.0.5 起的机制，新增列在此登记）。"""
+        """
+        轻量补列迁移：CREATE TABLE IF NOT EXISTS 不会给已存在的表补新列，
+        此处按 ``PRAGMA table_info`` 探测缺列并 ALTER（0.0.5 起的机制，新增列在此登记）。
+        """
         t = self._t("plan_task_step")
         cols = {r["name"] for r in self._q(conn, f"PRAGMA table_info({t})")}
         if cols and "depends_on" not in cols:
@@ -956,7 +959,8 @@ class SqlitePlanTaskService(PlanTaskService):
     def _reap_step(
         self, conn: sqlite3.Connection, step: dict[str, Any], reason: str, now: datetime
     ) -> list[dict[str, Any]]:
-        """僵尸步骤处理：其 running run 置 timeout，步骤按重试预算回 pending 或终败。
+        """
+        僵尸步骤处理：其 running run 置 timeout，步骤按重试预算回 pending 或终败。
 
         返回被恢复对象的摘要列表（task 级与 step 级 sweep 共用）。
         """
@@ -1040,7 +1044,8 @@ class SqlitePlanTaskService(PlanTaskService):
         return out
 
     def _reap_task_timeout(self, conn: sqlite3.Connection, task: dict[str, Any], now: datetime) -> list[dict[str, Any]]:
-        """任务总超时终态化：running run 置 timeout、running 步骤置 failed、任务置 failed。
+        """
+        任务总超时终态化：running run 置 timeout、running 步骤置 failed、任务置 failed。
 
         不走重试预算裁决——任务整体时间预算已尽，重试无意义；
         可用 retry_step 手动复活（预算 +1 且任务回 running）。

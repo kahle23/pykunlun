@@ -14,8 +14,9 @@ AI Agent 记忆能力抽象层。
 :class:`~pykunlun.ai_agent.memory_builtin.DictMemoryStore`）可直接置于本包内。
 """
 
+import re
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime
 from typing import Any, ClassVar
 
@@ -25,20 +26,35 @@ log = logutil.getLogger(__name__)
 
 
 # region ======== 记忆记录 ========
-
 #: update() 允许修改的字段白名单（除 id/计数/软删除标记/时间戳外的业务字段）
-UPDATABLE_FIELDS: frozenset[str] = frozenset({
-    'scope', 'category', 'title', 'content', 'keywords',
-    'source', 'confidence', 'pinned',
-})
+UPDATABLE_FIELDS: frozenset[str] = frozenset(
+    {
+        "scope",
+        "category",
+        "title",
+        "content",
+        "keywords",
+        "source",
+        "confidence",
+        "pinned",
+    }
+)
 
 #: 合法的 source 取值
-VALID_SOURCES: frozenset[str] = frozenset({'user-told', 'code-derived', 'inferred'})
+VALID_SOURCES: frozenset[str] = frozenset({"user-told", "code-derived", "inferred"})
 
 #: 合法的 category 取值（仅作建议性校验依据，不强制穷举）
-VALID_CATEGORIES: frozenset[str] = frozenset({
-    'file-path', 'convention', 'decision', 'quirk', 'no-go', 'history', 'other',
-})
+VALID_CATEGORIES: frozenset[str] = frozenset(
+    {
+        "file-path",
+        "convention",
+        "decision",
+        "quirk",
+        "no-go",
+        "history",
+        "other",
+    }
+)
 
 #: 默认按"本机绑定"去重的 category 集合（remember 去重维度的自动判定依据）。
 #:
@@ -46,18 +62,52 @@ VALID_CATEGORIES: frozenset[str] = frozenset({
 #: remember 命中同 scope+title 时只在**同 machine** 内判重，跨机各自可记一份。
 #: 集合外的 category 视为跨机通用，按 scope+title 全局判重（A 机记过 B 机不再记）。
 #: 由 CLI 的 ``--dedup`` 参数显式覆盖（auto/​machine/​global）。
-PATH_LIKE_CATEGORIES: frozenset[str] = frozenset({'file-path'})
+PATH_LIKE_CATEGORIES: frozenset[str] = frozenset({"file-path"})
 
 #: recall 分词时的停用词（中英文虚词/高频噪声词）
-_STOPWORDS: frozenset[str] = frozenset({
-    '的', '了', '在', '是', '我', '有', '和', '就', '不', '人', '都', '一',
-    '一个', '上', '也', '很', '到', '说', '要', '去', '你', '会', '着', '没有',
-    'the', 'a', 'an', 'of', 'to', 'in', 'on', 'and', 'or', 'for', 'is', 'are',
-})
+_STOPWORDS: frozenset[str] = frozenset(
+    {
+        "的",
+        "了",
+        "在",
+        "是",
+        "我",
+        "有",
+        "和",
+        "就",
+        "不",
+        "人",
+        "都",
+        "一",
+        "一个",
+        "上",
+        "也",
+        "很",
+        "到",
+        "说",
+        "要",
+        "去",
+        "你",
+        "会",
+        "着",
+        "没有",
+        "the",
+        "a",
+        "an",
+        "of",
+        "to",
+        "in",
+        "on",
+        "and",
+        "or",
+        "for",
+        "is",
+        "are",
+    }
+)
 
 
 # region ======== 查询分词 ========
-
 def tokenize_query(query: str) -> list[str]:
     r"""
     将查询文本拆分为关键词列表（用于 recall 的多关键词 OR+LIKE 检索）。
@@ -72,7 +122,6 @@ def tokenize_query(query: str) -> list[str]:
         >>> tokenize_query('')
         []
     """
-    import re
     if not query:
         return []
     raw = re.split(r'[\s,.;:!?，。；：！？、/\\|()\[\]{}"\'<>\-]+', query)
@@ -82,6 +131,7 @@ def tokenize_query(query: str) -> list[str]:
         if t and t not in _STOPWORDS:
             tokens.append(t)
     return tokens
+
 
 # endregion
 
@@ -95,8 +145,11 @@ def tokenize_query(query: str) -> list[str]:
 # 共享数据（owner IS NULL 或 owner = ''）在正常角色下人人可读；改/删共享数据须切到共享角色。
 # 无论哪种情况，别人的个人数据（owner = 他）始终既不可见、也不可改。
 
+
 def _normalize_owner(owner: str | None) -> str | None:
-    """空字符串/纯空白 → None（视为无身份/共享域）。"""
+    """
+    空字符串/纯空白 → None（视为无身份/共享域）。
+    """
     if owner is not None and not owner.strip():
         return None
     return owner
@@ -116,8 +169,8 @@ def visibility_clause(shared_mode: bool, owner: str | None, ph: str) -> tuple[st
     """
     owner = _normalize_owner(owner)
     if shared_mode or owner is None:
-        return f'(owner IS NULL OR owner = {ph})', ['']
-    return f'(owner = {ph} OR owner IS NULL OR owner = {ph})', [owner, '']
+        return f"(owner IS NULL OR owner = {ph})", [""]
+    return f"(owner = {ph} OR owner IS NULL OR owner = {ph})", [owner, ""]
 
 
 def permission_clause(shared_mode: bool, owner: str | None, ph: str) -> tuple[str, list[Any]]:
@@ -129,8 +182,9 @@ def permission_clause(shared_mode: bool, owner: str | None, ph: str) -> tuple[st
     """
     owner = _normalize_owner(owner)
     if shared_mode or owner is None:
-        return f'(owner IS NULL OR owner = {ph})', ['']
-    return f'owner = {ph}', [owner]
+        return f"(owner IS NULL OR owner = {ph})", [""]
+    return f"owner = {ph}", [owner]
+
 
 # endregion
 
@@ -179,8 +233,8 @@ class MemoryRecord:
     owner_group: str | None = None
     machine: str | None = None
     agent_name: str | None = None
-    keywords: str = ''
-    source: str = 'user-told'
+    keywords: str = ""
+    source: str = "user-told"
     confidence: int = 80
     pinned: int = 0
     id: int | None = field(default=None)
@@ -191,22 +245,24 @@ class MemoryRecord:
     updated_at: datetime | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        """转为字典（含全部字段，便于序列化输出）。"""
-        from dataclasses import asdict
+        """
+        转为字典（含全部字段，便于序列化输出）。
+        """
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, d: dict[str, Any]) -> 'MemoryRecord':
-        """从字典构造，忽略未知键，便于从行字典还原。"""
-        import dataclasses
-        names = {f.name for f in dataclasses.fields(cls)}
+    def from_dict(cls, d: dict[str, Any]) -> "MemoryRecord":
+        """
+        从字典构造，忽略未知键，便于从行字典还原。
+        """
+        names = {f.name for f in fields(cls)}
         return cls(**{k: v for k, v in d.items() if k in names})
+
 
 # endregion
 
 
 # region ======== 存储策略抽象基类 ========
-
 class MemoryStore(ABC):
     """
     记忆存储策略抽象基类。
@@ -227,27 +283,37 @@ class MemoryStore(ABC):
 
     @property
     def owner(self) -> str | None:
-        """当前绑定的身份（用户标识）；None 表示无身份。"""
+        """
+        当前绑定的身份（用户标识）；None 表示无身份。
+        """
         return None
 
     @property
     def owner_group(self) -> str | None:
-        """当前绑定的团队/组（标签）；None 表示未设置。"""
+        """
+        当前绑定的团队/组（标签）；None 表示未设置。
+        """
         return None
 
     @property
     def machine(self) -> str | None:
-        """当前绑定的物理机标识（标签）；None 表示未标识/通用。"""
+        """
+        当前绑定的物理机标识（标签）；None 表示未标识/通用。
+        """
         return None
 
     @property
     def agent_name(self) -> str | None:
-        """当前绑定的 agent 外壳标识（标签）；None 表示未标识。"""
+        """
+        当前绑定的 agent 外壳标识（标签）；None 表示未标识。
+        """
         return None
 
     @abstractmethod
     def init_store(self) -> None:
-        """初始化存储（幂等）：RDB 后端建表，内存后端为 noop。首次使用前调用。"""
+        """
+        初始化存储（幂等）：RDB 后端建表，内存后端为 noop。首次使用前调用。
+        """
 
     @abstractmethod
     def remember(self, record: MemoryRecord, shared_mode: bool = False) -> int:
@@ -299,7 +365,9 @@ class MemoryStore(ABC):
 
     @abstractmethod
     def get(self, id: int, shared_mode: bool = False) -> MemoryRecord | None:
-        """按 id 取单条（须在当前角色可见范围内；不可见或已软删除返回 None）。"""
+        """
+        按 id 取单条（须在当前角色可见范围内；不可见或已软删除返回 None）。
+        """
 
     @abstractmethod
     def find_by_scope_title(
@@ -310,7 +378,8 @@ class MemoryStore(ABC):
         shared_mode: bool = False,
         machine_bound: bool = False,
     ) -> list[MemoryRecord]:
-        """按 scope+title 精确查找（在当前角色可见范围内；remember 去重用）。
+        """
+        按 scope+title 精确查找（在当前角色可见范围内；remember 去重用）。
 
         Args:
             machine_bound: 是否按本机隔离判重。True 则 WHERE 追加 ``AND machine = <当前machine>``，
@@ -340,21 +409,27 @@ class MemoryStore(ABC):
 
     @abstractmethod
     def forget(self, id: int, shared_mode: bool = False) -> bool:
-        """软删除（is_deleted=1），权限规则同 :meth:`update`。返回是否命中。"""
+        """
+        软删除（is_deleted=1），权限规则同 :meth:`update`。返回是否命中。
+        """
 
     @abstractmethod
     def touch(self, id: int) -> None:
-        """命中计数 +1、刷新 last_used_at（recall 命中副作用；按 id 原子累加，不做鉴权）。"""
+        """
+        命中计数 +1、刷新 last_used_at（recall 命中副作用；按 id 原子累加，不做鉴权）。
+        """
 
     @abstractmethod
     def count(self, include_deleted: bool = False, shared_mode: bool = False) -> int:
-        """返回当前角色可见范围内的记录总数（默认排除软删除）。"""
+        """
+        返回当前角色可见范围内的记录总数（默认排除软删除）。
+        """
+
 
 # endregion
 
 
 # region ======== 管理器 ========
-
 class MemoryManager:
     """
     记忆存储管理器。
@@ -378,13 +453,15 @@ class MemoryManager:
     """
 
     #: 默认实例名称（省略 name 时使用）
-    DEFAULT_NAME: str = 'default'
+    DEFAULT_NAME: str = "default"
 
     def __init__(self) -> None:
         self._stores: dict[str, MemoryStore] = {}
 
     def _resolve_name(self, name: str | None) -> str:
-        """将名称解析为注册表键：为空时回落到 :attr:`DEFAULT_NAME`。"""
+        """
+        将名称解析为注册表键：为空时回落到 :attr:`DEFAULT_NAME`。
+        """
         return name if name else self.DEFAULT_NAME
 
     def register(self, name: str, store: MemoryStore) -> None:
@@ -400,7 +477,9 @@ class MemoryManager:
         log.debug("已注册记忆存储实例: %s (backend=%s)", key, store.backend_type)
 
     def unregister(self, name: str | None = None) -> bool:
-        """注销实例；返回是否曾存在。"""
+        """
+        注销实例；返回是否曾存在。
+        """
         key = self._resolve_name(name)
         return self._stores.pop(key, None) is not None
 
@@ -414,18 +493,16 @@ class MemoryManager:
         key = self._resolve_name(name)
         if key not in self._stores:
             registered = sorted(self._stores.keys())
-            raise KeyError(
-                f"未注册的记忆存储实例: '{key}'；已注册的实例: {registered}；"
-                f"请先通过 register() 注册"
-            )
+            raise KeyError(f"未注册的记忆存储实例: '{key}'；已注册的实例: {registered}；请先通过 register() 注册")
         return self._stores[key]
 
     def get_registered_names(self) -> list[str]:
-        """返回已注册的全部实例名称（排序）。"""
+        """
+        返回已注册的全部实例名称（排序）。
+        """
         return sorted(self._stores.keys())
 
     # region ======== 转发接口 ========
-
     def init_store(self, name: str | None = None) -> None:
         self.get_store(name).init_store()
 
@@ -457,12 +534,12 @@ class MemoryManager:
             shared_mode: 是否为共享角色（仅查/操作共享数据）。
         """
         store = self.get_store(name)
-        results = store.recall(query, scope=scope, category=category,
-                               limit=limit, include_deleted=include_deleted,
-                               shared_mode=shared_mode)
+        results = store.recall(
+            query, scope=scope, category=category, limit=limit, include_deleted=include_deleted, shared_mode=shared_mode
+        )
         if touch:
             for row in results:
-                rid = row.get('id')
+                rid = row.get("id")
                 if rid is not None:
                     try:
                         store.touch(int(rid))
@@ -483,8 +560,8 @@ class MemoryManager:
         machine_bound: bool = False,
     ) -> list[MemoryRecord]:
         return self.get_store(name).find_by_scope_title(
-            scope, title, include_deleted=include_deleted,
-            shared_mode=shared_mode, machine_bound=machine_bound)
+            scope, title, include_deleted=include_deleted, shared_mode=shared_mode, machine_bound=machine_bound
+        )
 
     def update(
         self,
@@ -507,5 +584,6 @@ class MemoryManager:
         return self.get_store(name).count(include_deleted=include_deleted, shared_mode=shared_mode)
 
     # endregion
+
 
 # endregion

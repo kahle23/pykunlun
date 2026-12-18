@@ -11,9 +11,9 @@ AI 相关抽象模块。
 from .ocr import OcrCfg, OcrEngine, OcrManager, OcrResult, RapidOcr
 
 __all__ = [
-    'OcrCfg',
-    'OcrEngine',
-    'OcrManager',
-    'OcrResult',
-    'RapidOcr',
+    "OcrCfg",
+    "OcrEngine",
+    "OcrManager",
+    "OcrResult",
+    "RapidOcr",
 ]

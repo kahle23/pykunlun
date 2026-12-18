@@ -22,25 +22,26 @@ from typing import Any, ParamSpec, TypeVar, cast
 
 from pykunlun.data.cache import Cache, CacheManager, MemoryCache
 
-P = ParamSpec('P')
-R = TypeVar('R')
+P = ParamSpec("P")
+R = TypeVar("R")
 
 # 缺省 key 未命中哨兵：用模块级单例 object 区分"未命中"与"缓存了 None"。
 _MISS: Any = object()
 
 
 # region ======== 默认实例 ========
-
 #: 默认缓存管理器（命名缓存注册表）。
 cache_manager = CacheManager()
 
 #: 默认缓存实例（纯内存，已注册到 :data:`cache_manager`，名 ``'default'``）。
-default_cache: Cache[Any, Any] = MemoryCache(name='default')
+default_cache: Cache[Any, Any] = MemoryCache(name="default")
 cache_manager.register_cache(default_cache)
 
 
 def get_cache(name: str) -> Cache[Any, Any] | None:
-    """按名取已注册缓存（转发 :data:`cache_manager`）。"""
+    """
+    按名取已注册缓存（转发 :data:`cache_manager`）。
+    """
     return cache_manager.get_cache(name)
 
 
@@ -65,19 +66,23 @@ def unregister_cache(name: str) -> Cache[Any, Any] | None:
 
 
 def get_cache_names() -> list[str]:
-    """列出已注册缓存名（转发，按名升序）。"""
+    """
+    列出已注册缓存名（转发，按名升序）。
+    """
     return cache_manager.get_cache_names()
 
 
 def clear_all() -> None:
-    """清空所有已注册缓存的内容（转发，便于运维 / 单测一键重置）。"""
+    """
+    清空所有已注册缓存的内容（转发，便于运维 / 单测一键重置）。
+    """
     cache_manager.clear_all()
+
 
 # endregion
 
 
 # region ======== @cached 装饰器 ========
-
 def _default_key(*args: Any, **kwargs: Any) -> Any:
     """
     默认 key 构造：``(args, tuple(sorted(kwargs.items())))``。
@@ -129,9 +134,10 @@ def cached(
 
     def decorator(func: Callable[P, R]) -> Callable[P, R]:
         used_cache: Cache[Any, Any] = (
-            cache if cache is not None
+            cache
+            if cache is not None
             else MemoryCache(
-                name=f'@cached:{func.__module__}.{func.__qualname__}',
+                name=f"@cached:{func.__module__}.{func.__qualname__}",
                 default_ttl=ttl,
             )
         )
@@ -142,7 +148,7 @@ def cached(
             key = kb(*args, **kwargs)
             hit = used_cache.get(key, _MISS)
             if hit is not _MISS:
-                return cast('R', hit)
+                return cast("R", hit)
             val = func(*args, **kwargs)
             if cacheable is None or cacheable(val):
                 used_cache.put(key, val, ttl)
@@ -153,5 +159,6 @@ def cached(
         return wrapper
 
     return decorator
+
 
 # endregion

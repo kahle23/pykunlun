@@ -29,9 +29,9 @@ from .manager import OssManager
 from .stat import ObjectStat
 
 __all__ = [
-    'LocalOssClient',
-    'ObjectStat',
-    'OssCfg',
-    'OssClient',
-    'OssManager',
+    "LocalOssClient",
+    "ObjectStat",
+    "OssCfg",
+    "OssClient",
+    "OssManager",
 ]

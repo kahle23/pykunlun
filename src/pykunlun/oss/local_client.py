@@ -54,14 +54,14 @@ class LocalOssClient(OssClient):
     外指的键都会在此被拒绝（抛 :class:`ValueError`）。
     """
 
-    oss_type: ClassVar[str] = 'local'
+    oss_type: ClassVar[str] = "local"
 
     #: 元数据旁车文件后缀（保留键规则，见类 docstring）
-    META_SUFFIX: ClassVar[str] = '.meta.json'
+    META_SUFFIX: ClassVar[str] = ".meta.json"
 
     #: :attr:`~pykunlun.oss.cfg.OssCfg.storage_options` 中"本地存储根目录"的键名
     #: （本地实现的必填项；调用方引用本常量，避免散落裸字符串键）
-    EXT_BASE_DIR: ClassVar[str] = 'base_dir'
+    EXT_BASE_DIR: ClassVar[str] = "base_dir"
 
     # region ======== 配置校验 ========
     def _validate_and_prepare_cfg(self) -> None:
@@ -79,10 +79,9 @@ class LocalOssClient(OssClient):
         options = self.cfg.storage_options
         base_dir = options.get(self.EXT_BASE_DIR)
         if base_dir is None or (isinstance(base_dir, str) and not base_dir.strip()):
-            raise ValueError(
-                f"本地对象存储配置 storage_options['{self.EXT_BASE_DIR}']（本地根目录）不能为空"
-            )
+            raise ValueError(f"本地对象存储配置 storage_options['{self.EXT_BASE_DIR}']（本地根目录）不能为空")
         options[self.EXT_BASE_DIR] = str(Path(base_dir).resolve())
+
     # endregion
 
     # region ======== 内部定位 ========
@@ -95,7 +94,7 @@ class LocalOssClient(OssClient):
         """
         # base_dir 已在构造校验时转绝对路径写回 storage_options（构造即校验的不变量，
         # 直取索引：不变量被破坏时以 KeyError 显式暴露，不做静默兜底）
-        base_dir = cast('str', self.cfg.storage_options[self.EXT_BASE_DIR])
+        base_dir = cast("str", self.cfg.storage_options[self.EXT_BASE_DIR])
         return Path(base_dir)
 
     def _bucket_dir(self, bucket: str) -> Path:
@@ -129,13 +128,14 @@ class LocalOssClient(OssClient):
         base = self._bucket_dir(bucket)
         # 过滤空段：normpath 保留绝对形态，键可能以 '/' 开头（如 '/a/b'），
         # 按 '/' 切分会产生空首段；过滤后绝对风格键仍解析到桶目录之内
-        target = base.joinpath(*(seg for seg in key.split('/') if seg))
+        target = base.joinpath(*(seg for seg in key.split("/") if seg))
         # realpath 复核：键若含未消解的 .. 或指向外部的符号链接，此处会解析到桶目录之外
         real_base = os.path.realpath(base)
         real_target = os.path.realpath(target)
         if real_target != real_base and not real_target.startswith(real_base + os.sep):
             raise ValueError(f"对象键解析后逃逸出存储根目录: {key!r}")
         return target
+
     # endregion
 
     # region ======== 元数据旁车（.meta.json） ========
@@ -152,8 +152,7 @@ class LocalOssClient(OssClient):
         """
         return self._resolve(bucket, key + self.META_SUFFIX)
 
-    def _write_sidecar(self, bucket: str, key: str, content_type: str | None,
-                       metadata: dict[str, str] | None) -> None:
+    def _write_sidecar(self, bucket: str, key: str, content_type: str | None, metadata: dict[str, str] | None) -> None:
         """
         写入或清除物理键的元数据旁车文件。
 
@@ -172,14 +171,13 @@ class LocalOssClient(OssClient):
                 sidecar.unlink()
             return
         payload = json.dumps(
-            {'content_type': content_type, 'metadata': metadata or {}},
+            {"content_type": content_type, "metadata": metadata or {}},
             ensure_ascii=False,
         )
         fileutil.make_parent_dirs(sidecar)
-        sidecar.write_text(payload, encoding='utf-8')
+        sidecar.write_text(payload, encoding="utf-8")
 
-    def _read_sidecar(self, bucket: str,
-                      key: str) -> tuple[str | None, dict[str, str] | None]:
+    def _read_sidecar(self, bucket: str, key: str) -> tuple[str | None, dict[str, str] | None]:
         """
         读取物理键的元数据旁车文件。
 
@@ -197,35 +195,40 @@ class LocalOssClient(OssClient):
         if not sidecar.is_file():
             return None, None
         try:
-            data: Any = json.loads(sidecar.read_text(encoding='utf-8'))
+            data: Any = json.loads(sidecar.read_text(encoding="utf-8"))
             if not isinstance(data, dict):
                 # 校验的是外部数据（旁车 JSON）而非调用方入参，损坏按 ValueError 归类
-                raise ValueError('旁车内容不是 JSON 对象')  # noqa: TRY004
-            content = cast('dict[str, Any]', data)
+                raise ValueError("旁车内容不是 JSON 对象")  # noqa: TRY004
+            content = cast("dict[str, Any]", data)
             # or None 空值归一：content_type 空串、metadata 空 dict 均视为无
-            raw_content_type = content.get('content_type') or None
-            raw_metadata = content.get('metadata') or None
+            raw_content_type = content.get("content_type") or None
+            raw_metadata = content.get("metadata") or None
             # 结构校验：类型不符视同损坏（上方拦顶层形态，此处拦字段类型）
             if raw_content_type is not None and not isinstance(raw_content_type, str):
-                raise ValueError('旁车 content_type 不是字符串')
+                raise ValueError("旁车 content_type 不是字符串")
             if raw_metadata is not None and not isinstance(raw_metadata, dict):
-                raise ValueError('旁车 metadata 不是 JSON 对象')
+                raise ValueError("旁车 metadata 不是 JSON 对象")
             content_type: str | None = raw_content_type
-            metadata: dict[str, str] | None = (
-                cast('dict[str, str]', raw_metadata) if raw_metadata else None
-            )
+            metadata: dict[str, str] | None = cast("dict[str, str]", raw_metadata) if raw_metadata else None
         except (OSError, ValueError):
             log.warning("元数据旁车文件损坏，忽略: %s", sidecar)
             return None, None
         return content_type, metadata
+
     # endregion
 
     # region ======== 底层钩子实现（首参桶名 + 物理键语义，与基类一一对应） ========
-    def _put(self, bucket: str, key: str, data: BinaryIO, content_type: str | None = None,
-             metadata: dict[str, str] | None = None) -> None:
+    def _put(
+        self,
+        bucket: str,
+        key: str,
+        data: BinaryIO,
+        content_type: str | None = None,
+        metadata: dict[str, str] | None = None,
+    ) -> None:
         target = self._resolve(bucket, key)
         fileutil.make_parent_dirs(target)
-        with target.open('wb') as dst:
+        with target.open("wb") as dst:
             shutil.copyfileobj(data, dst, 1024 * 1024)
         self._write_sidecar(bucket, key, content_type, metadata)
 
@@ -233,7 +236,7 @@ class LocalOssClient(OssClient):
         target = self._resolve(bucket, key)
         if not target.is_file():
             raise FileNotFoundError(f"对象不存在: {key}")
-        return target.open('rb')
+        return target.open("rb")
 
     def _delete(self, bucket: str, key: str) -> None:
         target = self._resolve(bucket, key)
@@ -277,12 +280,14 @@ class LocalOssClient(OssClient):
                 if not rel.startswith(prefix):
                     continue
                 file_stat = full.stat()
-                stats.append(ObjectStat(
-                    key=rel,
-                    size=file_stat.st_size,
-                    last_modified=datetime.fromtimestamp(file_stat.st_mtime),
-                    etag=None,
-                ))
+                stats.append(
+                    ObjectStat(
+                        key=rel,
+                        size=file_stat.st_size,
+                        last_modified=datetime.fromtimestamp(file_stat.st_mtime),
+                        etag=None,
+                    )
+                )
         return stats
 
     def _copy(self, src_bucket: str, src_key: str, dst_bucket: str, dst_key: str) -> None:
@@ -295,6 +300,7 @@ class LocalOssClient(OssClient):
         # 旁车随之搬运：源有则拷、源无则清（复制为覆盖语义，不留目标的旧元数据）
         content_type, metadata = self._read_sidecar(src_bucket, src_key)
         self._write_sidecar(dst_bucket, dst_key, content_type, metadata)
+
     # endregion
 
     # region ======== 可选钩子覆盖（对应基类"可选钩子"区域） ========
@@ -303,4 +309,5 @@ class LocalOssClient(OssClient):
         # expires 仅接受以保持基类签名一致，实际不生效。
         del expires
         return self._resolve(bucket, key).resolve().as_uri()
+
     # endregion

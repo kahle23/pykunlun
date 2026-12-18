@@ -42,11 +42,12 @@ def make_parent_dirs(path: str | Path) -> None:
     # pathlib 语义兜底：纯文件名的 parent 为 '.'，mkdir(exist_ok=True) 对已存在的 '.' 静默通过，
     # 无需像 os.path 方案那样先 abspath/dirname 再判空
     Path(path).parent.mkdir(parents=True, exist_ok=True)
+
+
 # endregion
 
 
 # region ======== 目录清理 ========
-
 def _safe_rmtree(path: str) -> bool:
     """
     删除目录，失败时仅告警、不抛出。
@@ -171,9 +172,7 @@ def remove_suffix_dirs(base_dir: str, suffix: str, recursive: bool = False) -> i
 
 
 # region ======== 文件读取 ========
-
-def read_stream(file_path: str, *,
-                search_dirs: list[ResolveType] | None = None) -> IO[bytes]:
+def read_stream(file_path: str, *, search_dirs: list[ResolveType] | None = None) -> IO[bytes]:
     """
     读取文件并返回字节 IO 流。
 
@@ -233,8 +232,7 @@ def read_stream(file_path: str, *,
     raise FileNotFoundError(f"文件不存在: {file_path}，已尝试: {', '.join(candidates)}")
 
 
-def read_text(file_path: str, encoding: str = "utf-8", *,
-              search_dirs: list[ResolveType] | None = None) -> str:
+def read_text(file_path: str, encoding: str = "utf-8", *, search_dirs: list[ResolveType] | None = None) -> str:
     """
     读取文件并以字符串形式返回全部内容。
 
@@ -268,7 +266,6 @@ def read_text(file_path: str, encoding: str = "utf-8", *,
 
 
 # region ======== 文件名生成 ========
-
 def timestamped_filename(name_parts: list[str], ext: str) -> str:
     """
     生成带时间戳的文件名：``{p1}_{p2}_..._{timestamp}.{ext}``。
@@ -290,5 +287,6 @@ def timestamped_filename(name_parts: list[str], ext: str) -> str:
     """
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     return f"{'_'.join([*name_parts, timestamp])}.{ext}"
+
 
 # endregion
