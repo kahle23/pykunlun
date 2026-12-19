@@ -65,11 +65,15 @@ class RdbClient(ABC):
     其中 :meth:`get_driver`、:meth:`build_connect_kwargs` 为必须实现的抽象方法，
     其余方法提供跨驱动通用的默认实现，可按需覆盖。
 
-    通常直接构造使用（构造时自动细校验），也可注册到 :class:`RdbManager` 按名称管理::
+    通常直接构造使用（构造时自动细校验），也可注册到 :class:`RdbManager` 按名称管理。
+    以内置的 :class:`~pykunlun.db.rdb.sqlite_client.SqliteClient` 为例::
 
-        client = SomeRdbClient(cfg)
+        from pykunlun.db import RdbCfg, SqliteClient
+
+        client = SqliteClient(RdbCfg(db_type='sqlite', database='app.db'))   # 所在目录要已存在
+        client.execute("CREATE TABLE IF NOT EXISTS t (id INTEGER, name TEXT)")
         client.execute("INSERT INTO t VALUES (?, ?)", (1, 'a'))
-        rows = client.query("SELECT * FROM t")
+        rows = client.query("SELECT * FROM t")              # [{'id': 1, 'name': 'a'}]
     """
 
     # region ======== 构造与配置校验 ========

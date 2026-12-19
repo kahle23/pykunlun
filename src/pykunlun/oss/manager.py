@@ -33,7 +33,7 @@ class OssManager(RegistryManager[OssClient, OssCfg]):
         由本管理器按 ``cfg.oss_type`` 工厂化创建实例——调用方无需手动 ``new``。
       - **实例注册表** ``name -> OssClient 实例``：管理绑定具体配置的客户端实例，
         每个实例绑定一份 :class:`OssCfg`。同一管理器可注册多份不同配置的实例，
-        通过名称（别名）区分——典型场景是按环境隔离（``name="dev"`` / ``name="prod"``）
+        通过名称区分——典型场景是按环境隔离（``name="dev"`` / ``name="prod"``）
         或按业务模块命名（如 ``"report_files"``、``"user_avatars"``）。
 
     :attr:`DEFAULT_INSTANCE_NAME` 为默认实例名称。除 :meth:`register_client_class`
@@ -46,23 +46,27 @@ class OssManager(RegistryManager[OssClient, OssCfg]):
 
     用法示例::
 
+        from pykunlun.oss import LocalOssClient, OssCfg, OssManager
+
         manager = OssManager()
 
         # 1) 注册实现类（oss_type 取自类自身，一次性）
         manager.register_client_class(LocalOssClient)
 
         # 2) 注册实例：直接传 OssCfg，按 cfg.oss_type 自动 new
-        cfg = OssCfg(oss_type='local', bucket='demo', storage_options={'base_dir': '/data/oss'})
-        manager.register_client("default", cfg)
+        cfg = OssCfg(oss_type='local', bucket='demo', storage_options={'base_dir': 'oss-data'})
+        manager.register_client("default", cfg)      # base_dir 不存在会自动创建
 
         # 也仍可显式传入已构造的实例（不依赖类注册表）
         # manager.register_client("default", LocalOssClient(cfg))
 
         # 3) 通过管理器直接操作（name 可省略，默认 "default"）
         manager.put_object('a/b.txt', 'hello')
-        text = manager.get_object_text('a/b.txt')
+        text = manager.get_object_text('a/b.txt')    # 'hello'
 
         # 指定 name 操作非默认实例
+        other = OssCfg(oss_type='local', bucket='demo', storage_options={'base_dir': 'oss-data-2'})
+        manager.register_client("other", other)
         manager.put_object('a.txt', 'x', name="other")
     """
 

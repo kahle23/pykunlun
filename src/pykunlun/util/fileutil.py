@@ -282,8 +282,10 @@ def timestamped_filename(name_parts: list[str], ext: str) -> str:
         形如 ``{p1}_{p2}_..._{timestamp}.{ext}`` 的文件名。
 
     Examples:
-        >>> # 形如 mysql_mydb_20240101_120000.sql.gz
-        >>> timestamped_filename(['mysql', 'mydb'], 'sql.gz')
+        >>> # 结果带当前时间，形如 mysql_mydb_20240101_120000.sql.gz
+        >>> name = timestamped_filename(['mysql', 'mydb'], 'sql.gz')
+        >>> name.startswith('mysql_mydb_') and name.endswith('.sql.gz')
+        True
     """
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     return f"{'_'.join([*name_parts, timestamp])}.{ext}"

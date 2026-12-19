@@ -23,67 +23,34 @@ pip install pykunlun -i https://pypi.tuna.tsinghua.edu.cn/simple/
 
 <br />
 
-## 开发指南
+### 快速开始
 
-### 本地安装
+```python
+from pykunlun.util.objutil import get_attr
 
-```bash
-# 开发模式（修改源码立刻生效，无需重新安装）
-python -m pip install -e . -i https://pypi.tuna.tsinghua.edu.cn/simple/
-
-# 基础安装
-python -m pip install . -i https://pypi.tuna.tsinghua.edu.cn/simple/
+user = {"name": "张三", "age": 18}
+get_attr(user, "name")            # "张三"
+get_attr(user, "hobby", "无")     # "无"（不存在的键返回默认值）
+get_attr(None, "name", "未知")    # "未知"（obj 为 None 也返回默认值）
 ```
 
 <br />
 
-### 开发依赖
+## 文档
 
-```bash
-# 安装开发依赖（代码检查、测试等）
-python -m pip install ".[dev]"
-```
+各包的使用指南按包组织在 [docs/](./docs/README.md)，从总索引进入；要改这个库本身，看[开发指南](./docs/dev.md)。
 
 <br />
 
-### 代码质量
+## 可选能力
+
+轻量本地 OCR（基于 rapidocr，约 30MB 包体，CPU 推理，中英文）：
 
 ```bash
-# 代码风格检查
-python -m ruff check src/
-
-# 类型检查（mypy strict，配置在 pyproject.toml [tool.mypy]）
-python -m mypy src/
-
-# 类型检查（Pyright strict，配置在 pyrightconfig.json；
-# 全局安装：npm install -g pyright，国内镜像加 --registry=https://registry.npmmirror.com）
-pyright src/
-
-# 运行测试
-python -m pytest tests/
+pip install pykunlun[rapidocr]
 ```
 
-<br />
-
-### 打包上传
-
-```bash
-# 清理 __pycache__ 缓存
-python -m baibao py_clean .
-
-# 构建源码包和 wheel 包
-python -m build
-
-# 构建结果
-ls dist/
-
-# 检查元数据
-python -m twine check dist/*
-
-# 上传到正式 PyPI
-python -m twine upload dist/*
-
-```
+不装这个 extra 时，`import pykunlun.ai.ocr` 不受影响；实例化 `RapidOcr` 时如果缺 rapidocr 或 onnxruntime，会先自动安装，装不上才报 `ImportError`。
 
 <br />
 
@@ -92,4 +59,3 @@ python -m twine upload dist/*
 GPL-3.0-or-later
 
 <br />
-

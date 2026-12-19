@@ -10,8 +10,9 @@ AI Agent 记忆能力抽象层。
     并在 recall 命中后自动累加命中计数（``touch``）作为副作用。
 
 仅依赖 Python 标准库与 pykunlun 自身工具模块。具体后端实现（如基于 rdb 的
-``RdbMemoryStore``）由上层包提供；基于标准库的简单实现（如
-:class:`~pykunlun.ai_agent.memory_builtin.DictMemoryStore`）可直接置于本包内。
+``RdbMemoryStore``）由上层包提供；基于标准库的内置实现
+（:class:`~pykunlun.ai_agent.memory_builtin.SqliteMemoryStore`）在同包的
+:mod:`~pykunlun.ai_agent.memory_builtin` 模块里。
 """
 
 import re
@@ -434,15 +435,17 @@ class MemoryManager:
     """
     记忆存储管理器。
 
-    维护 ``name -> MemoryStore`` 注册表，按名称（别名）管理各后端实例，
+    维护 ``name -> MemoryStore`` 注册表，按名称管理各后端实例，
     对外转发调用。对标 :class:`pykunlun.db.rdb.RdbManager` 的注册/转发范式。
 
     典型用法::
 
-        from pykunlun.ai_agent import MemoryManager, MemoryRecord
+        from pykunlun.ai_agent import MemoryManager, MemoryRecord, SqliteMemoryStore
 
+        store = SqliteMemoryStore('agent_memory.db')   # SQLite 文件路径，所在目录要已存在
+        store.init_store()                             # 首次使用前建表，幂等
         mgr = MemoryManager()
-        mgr.register('default', DictMemoryStore())
+        mgr.register('default', store)
         mgr.remember(MemoryRecord(scope='app', category='decision',
                                   title='用 Hutool', content='...'))
         hits = mgr.recall('Hutool 工具', scope='app')
@@ -469,7 +472,7 @@ class MemoryManager:
         注册一个记忆存储实例。
 
         Args:
-            name: 实例名称（别名）；为空时使用 :attr:`DEFAULT_NAME`。
+            name: 实例名称；为空时使用 :attr:`DEFAULT_NAME`。
             store: :class:`MemoryStore` 实例。
         """
         key = self._resolve_name(name)

@@ -71,11 +71,8 @@ def is_installed(module_name: str) -> bool:
         module_name: 模块名（如 "numpy"、"onnxruntime"、"cv2"）。
 
     Returns:
-        已安装返回 True；未安装返回 False。
-
-    Raises:
-        ValueError: 传入相对模块名（如 ``.sub``）而无父包上下文时抛出
-            （与 importlib 语义一致；绝对模块名不受影响）。
+        已安装返回 True；未安装返回 False。模块名非法、或传入没有父包上下文的
+        相对模块名（如 ``.sub``）时同样返回 False，不抛异常。
     """
     try:
         return importlib.util.find_spec(module_name) is not None
@@ -121,7 +118,9 @@ def create_lazy_loader(lazy_imports: dict[str, str]) -> Callable[[str], Any]:
         Callable[[str], Any]: 可用作模块 __getattr__ 的函数。
 
     Example:
-        在包的 __init__.py 中使用::
+        在包的 __init__.py 中使用（key 是对外暴露的属性名，value 是目标模块路径）::
+
+            from pykunlun.util.modutil import create_lazy_loader
 
             _LAZY_IMPORTS = {
                 "test": "mypkg.test.t1",
@@ -130,7 +129,7 @@ def create_lazy_loader(lazy_imports: dict[str, str]) -> Callable[[str], Any]:
 
             __getattr__ = create_lazy_loader(_LAZY_IMPORTS)
 
-        访问 ``mypkg.test`` 时才会实际导入 ``mypkg.test.t1`` 模块。
+        访问 ``mypkg.test`` 时才会实际导入 ``mypkg.test.t1`` 模块，并取该模块里同名的 ``test``。
     """
     # 宿主模块的全局命名空间：首次成功加载某个属性时定位一次，之后复用
     host_globals: dict[str, Any] | None = None

@@ -111,13 +111,15 @@ class OssClient(ABC):
     门面 + 模板方法：公共方法（键规范化、前缀、只读拦截、编解码、文件便捷方法）
     在基类实现；与具体存储相关的读写删列举拷贝收敛为 ``_`` 起头的底层钩子，
     由各实现提供。通常直接构造使用（构造时自动校验配置），也可注册到
-    :class:`OssManager` 按名称管理::
+    :class:`OssManager` 按名称管理。以内置的 :class:`~pykunlun.oss.local_client.LocalOssClient` 为例::
 
-        client = LocalOssClient(OssCfg(bucket='demo', storage_options={'base_dir': '/data/oss'}))
-        client.put_object('reports/2026.txt', 'hello')        # 走默认桶 demo
+        from pykunlun.oss import LocalOssClient, OssCfg
+
+        client = LocalOssClient(OssCfg(bucket='demo', storage_options={'base_dir': 'oss-data'}))
+        client.put_object('reports/2026.txt', 'hello')         # 走默认桶 demo
         client.put_object('tmp/a.txt', 'x', bucket='scratch')  # 显式指定桶
-        text = client.get_object_text('reports/2026.txt')
-        keys = client.list_keys('reports/')
+        text = client.get_object_text('reports/2026.txt')      # 'hello'
+        keys = client.list_keys('reports/')                    # ['reports/2026.txt']
     """
 
     # region ======== 构造与配置校验 ========

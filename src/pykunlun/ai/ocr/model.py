@@ -34,7 +34,7 @@ class OcrCfg:
             省（``None``）时由所构造的实现类 :attr:`~OcrEngine.engine_type` 推导，显式传入则校验一致性。
             :class:`OcrManager` 按 ``cfg.engine_type`` 从类注册表工厂化创建引擎实例。
             注意：这是"类型"而非"名字"——同类型可注册多份不同配置的实例，由
-            :meth:`OcrManager.register_engine` 的 ``name`` 参数区分（实例别名）。
+            :meth:`OcrManager.register_engine` 的 ``name`` 参数区分（实例名）。
         lang: 语言代码。PaddleOCR / RapidOCR 生态对"简体中文（含英文）"的标准码是
             ``'ch'``（**非** ISO 639-1 的 ``'zh'``——``'zh'`` 是 i18n 等其他生态的用法；
             Tesseract 用 ``'chi_sim'``、EasyOCR 用 ``'ch_sim'``），常用值：``'ch'``（中英）、

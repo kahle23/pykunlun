@@ -29,17 +29,23 @@ class ActionManager:
 
         from pykunlun.action import ActionManager
 
+        def query_ip(ip):                 # 动作就是普通可调用对象，入参和返回值自己约定
+            return {'ip': ip, 'region': '内网'}
+
+        def query_ip_v2(ip):
+            return {'ip': ip, 'region': '内网', 'version': 2}
+
         manager = ActionManager()
 
         # 1) 注册动作；实现可替换——覆盖注册返回旧实现
         manager.register('ip.query', query_ip)
-        old = manager.register('ip.query', query_ip_v2)
+        old = manager.register('ip.query', query_ip_v2)   # old is query_ip
 
         # 2) 统一门面执行
-        result = manager.execute('ip.query', '1.2.3.4')
+        result = manager.execute('ip.query', '1.2.3.4')   # 走的是后注册的 query_ip_v2
 
         # 3) 通配符查询已注册的动作名
-        names = manager.get_names('ip.*')
+        names = manager.get_names('ip.*')                 # ['ip.query']
     """
 
     def __init__(self) -> None:

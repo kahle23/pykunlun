@@ -1,8 +1,8 @@
 """
 计划任务服务管理器。
 
-:class:`PlanTaskManager` 维护 ``name -> PlanTaskService`` 注册表，按名称（别名）
-管理各后端实例，对外逐方法转发。完全对标
+:class:`PlanTaskManager` 维护 ``name -> PlanTaskService`` 注册表，按名称管理各后端实例，
+对外逐方法转发。完全对标
 :class:`pykunlun.ai_agent.memory.MemoryManager` 的注册/转发范式（亦同
 :class:`pykunlun.ai.ocr.manager.OcrManager`）。
 
@@ -29,18 +29,20 @@ class PlanTaskManager:
     """
     计划任务服务管理器。
 
-    维护 ``name -> PlanTaskService`` 注册表，按名称（别名）管理各后端实例，对外
+    维护 ``name -> PlanTaskService`` 注册表，按名称管理各后端实例，对外
     逐方法转发。转发即透传、无额外副作用（留痕副作用在 service 实现内部，
     因为事件需要行上下文——新旧状态、关联 step/run）。
 
     典型用法::
 
-        from pykunlun.task.plan import PlanTask, PlanTaskManager
+        from pykunlun.task.plan import PlanTask, PlanTaskManager, SqlitePlanTaskService, TaskStep
 
         mgr = PlanTaskManager()
-        mgr.register('default', SqlitePlanTaskService('/data/agent_task.db'))
+        mgr.register('default', SqlitePlanTaskService('agent_task.db'))   # 所在目录要已存在
+        mgr.setup()                                                       # 首次使用前建表，幂等
         tid = mgr.create_task(PlanTask(title='补全文档', goal='...'))
-        pkg = mgr.claim_next_step(tid, session_id='session-1')
+        mgr.add_steps([TaskStep(task_id=tid, name='调研', instruction='分析文档缺口')])
+        pkg = mgr.claim_next_step(tid, session_id='session-1')   # 认领到第一步；都做完后返回 None
     """
 
     #: 默认实例名称（省略 name 时使用）
@@ -61,7 +63,7 @@ class PlanTaskManager:
         注册一个计划任务服务实例。
 
         Args:
-            name: 实例名称（别名）；为空时使用 :attr:`DEFAULT_NAME`。
+            name: 实例名称；为空时使用 :attr:`DEFAULT_NAME`。
             service: :class:`PlanTaskService` 实例。
         """
         key = self._resolve_name(name)
@@ -222,7 +224,7 @@ class PlanTaskManager:
             task_id: 任务 id。
             session_id: 执行会话标识（盖章 run）。
             agent_name: agent 外壳标识（盖章 run）。
-            name: 服务实例别名；省略用默认实例。
+            name: 服务实例名称；省略用默认实例。
             output_head_chars: 步骤输出保留头部字符数（落库防撑爆，中间省略）。
             output_tail_chars: 步骤输出保留尾部字符数。
 

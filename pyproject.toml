@@ -32,7 +32,8 @@ pykunlun = ["py.typed"]
 dev = ["pytest", "ruff", "mypy", "numpy", "opencv-python-headless", "rapidocr", "onnxruntime"]
 # 轻量本地 OCR 默认实现：约 30MB 包体（含模型），CPU 推理，中英文。
 # 安装方式：pip install pykunlun[rapidocr]
-# 不装此 extra 时，import pykunlun.ai.ocr 仍正常，仅在实例化 RapidOcr 时报 ImportError。
+# 不装此 extra 时，import pykunlun.ai.ocr 仍正常；实例化 RapidOcr 时若缺 rapidocr / onnxruntime，
+# 会先经 pykunlun.system.pip 自动安装（多镜像），装不上才报 ImportError。
 rapidocr = ["rapidocr", "onnxruntime"]
 
 [tool.mypy]

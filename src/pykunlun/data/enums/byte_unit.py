@@ -16,6 +16,8 @@ class ByteUnit(IntEnum):
      从字符串构造可使用 :meth:`from_str`（大小写不敏感）或 ``ByteUnit['KB']``
     （大小写敏感）::
 
+         from pykunlun.data.enums import ByteUnit
+
          ByteUnit.from_str('kb')  # → ByteUnit.KB
          ByteUnit['KB']           # → ByteUnit.KB
     """

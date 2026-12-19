@@ -142,10 +142,14 @@ class EnvVarManager:
 
     用法示例::
 
+        from pykunlun.system import EnvVarManager
+
         manager = EnvVarManager()
 
-        # 注册自定义平台实现
-        manager.register_service("my_platform", MyEnvVarService())
+        # 注册平台实现（platform 转小写存）。本库不带实现：下面两个是 EnvVarService 的子类实例，
+        # Windows、Unix 的实现在上层包，自定义平台就换成自己的子类
+        manager.register_service("windows", WindowsEnvService())
+        manager.register_service("unix", UnixEnvService())
 
         # 按当前系统自动选择（需已在本实例上注册对应实现）
         svc = manager.get_service()

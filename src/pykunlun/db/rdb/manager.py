@@ -69,24 +69,28 @@ class RdbManager:
 
     用法示例::
 
+        from pykunlun.db import RdbCfg, RdbManager, SqliteClient
+
         manager = RdbManager()
 
         # 1) 注册实现类（db_type 取自类自身，一次性）
         manager.register_client_class(SqliteClient)
 
         # 2) 注册实例：直接传 RdbCfg，按 cfg.db_type 自动 new
-        cfg = RdbCfg(db_type='sqlite', database='/tmp/test.db')
+        cfg = RdbCfg(db_type='sqlite', database='app.db')   # SQLite 文件路径，所在目录要已存在
         manager.register("default", cfg)
 
         # 也仍可显式传入已构造的实例（不依赖类注册表）
         # manager.register("default", SqliteClient(cfg))
 
         # 3) 通过管理器直接执行（name 可省略，默认 "default"）
+        manager.execute("CREATE TABLE IF NOT EXISTS t (id INTEGER)")
         manager.execute("INSERT INTO t VALUES (1)")
-        rows = manager.query("SELECT * FROM t")
+        rows = manager.query("SELECT * FROM t")              # [{'id': 1}]
 
         # 指定 name 操作非默认实例
-        manager.execute("...", name="other")
+        manager.register("other", RdbCfg(db_type='sqlite', database='other.db'))
+        manager.execute("CREATE TABLE IF NOT EXISTS t (id INTEGER)", name="other")
     """
 
     # region ======== 构造 ========

@@ -282,7 +282,7 @@ class RegistryManager(Generic[TItem, TCfg]):
         两种形式最终均经 :meth:`_wrap_item` 后处理（默认恒等）。
 
         Args:
-            name: 实例名称（别名）；为空时使用 :attr:`DEFAULT_INSTANCE_NAME`。
+            name: 实例名称；为空时使用 :attr:`DEFAULT_INSTANCE_NAME`。
             item: 实例，或配置对象。
             replace: 同名已注册时是否覆盖；``False`` 且已存在时抛
                 :class:`ValueError`。

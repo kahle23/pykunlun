@@ -3,7 +3,7 @@ OCR 引擎管理器（双层注册表：engine 类 + engine 实例）。
 
 :class:`OcrManager` 维护两张注册表：``engine_type -> OcrEngine 子类`` 的类注册表，
 以及 ``name -> OcrEngine 实例`` 的实例注册表。前者用于按引擎类型工厂化创建引擎实例，
-后者用于按别名管理绑定具体配置的实例。
+后者用于按名称管理绑定具体配置的实例。
 """
 
 import threading
@@ -32,9 +32,9 @@ class OcrManager:
         通过 :meth:`register_engine_class` 注册后，即可用 :meth:`register_engine` 直接传入 :class:`OcrCfg`，
         由本管理器按 ``cfg.engine_type`` 工厂化创建实例——调用方无需手动 ``new``。
       - **实例注册表** ``name -> OcrEngine 实例``：管理绑定具体配置的引擎实例，每个实例绑定一份 :class:`OcrCfg`。
-        同一管理器可注册多份不同配置的实例，通过名称（别名）区分。
+        同一管理器可注册多份不同配置的实例，通过名称区分。
 
-    关于 ``name`` 的用途：name 是注册实例的**别名**（即引擎的注册名），用于区分同一引擎类型的不同配置，
+    关于 ``name`` 的用途：name 是注册实例的**名字**（即引擎的注册名），用于区分同一引擎类型的不同配置，
         而非区分引擎本身。典型场景是按环境/用途隔离——例如为不同精度需求各注册一个 :class:`PaddleOcr` 实例
         （实现类相同、配置不同），通过 ``name="fast"`` / ``name="accurate"`` 分别访问；也可按业务模块命名。
 
@@ -46,25 +46,27 @@ class OcrManager:
     本类额外提供 :meth:`recognize` / :meth:`recognize_with_details` / :meth:`recognize_and_draw` 便捷方法，
     比直接调用 :class:`OcrEngine` 同名方法多一个 ``name`` 参数（用于选择已注册的实例），其余参数语义一致。
 
-    用法示例::
+    用法示例（引擎类以本库内置的 :class:`~pykunlun.ai.ocr.rapidocr_engine.RapidOcr` 为例）::
+
+        from pykunlun.ai.ocr import OcrCfg, OcrManager, RapidOcr
 
         manager = OcrManager()
 
         # 1) 注册实现类（engine_type 取自类自身，一次性）
-        manager.register_engine_class(EasyOcr)
-        manager.register_engine_class(PaddleOcr)
+        manager.register_engine_class(RapidOcr)
 
         # 2) 注册实例：直接传 OcrCfg，按 cfg.engine_type 自动 new
-        cfg = OcrCfg(engine_type='easy')
+        cfg = OcrCfg(engine_type='rapid')
         manager.register_engine("default", cfg)
 
         # 也仍可显式传入已构造的实例（不依赖类注册表）
-        # manager.register_engine("default", EasyOcr(cfg))
+        # manager.register_engine("default", RapidOcr(cfg))
 
         # 3) 通过管理器直接识别（name 可省略，默认 "default"）
         text = manager.recognize("image.png")
 
         # 指定 name 操作非默认实例
+        manager.register_engine("accurate", OcrCfg(engine_type='rapid', use_angle_cls=False))
         manager.recognize("image.png", name="accurate")
     """
 
@@ -226,7 +228,7 @@ class OcrManager:
             此时要求对应实现类已通过 :meth:`register_engine_class` 注册。
 
         Args:
-            name: 实例名称（别名，即引擎注册名）；为空时使用 :attr:`DEFAULT_NAME`。
+            name: 实例名称（即引擎注册名）；为空时使用 :attr:`DEFAULT_NAME`。
             engine: :class:`OcrEngine` 实例，或 :class:`OcrCfg` 配置。
 
         Raises:

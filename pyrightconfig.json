@@ -1,6 +1,8 @@
 {
   "typeCheckingMode": "strict",
   "reportUnnecessaryIsInstance": "none",
+  // build/ 是打包时拷出的源码副本，不随源码更新（陈旧代码），扫它只会报与 src 无关的假错——排除。
+  "exclude": ["build"],
   // 与 pyproject 的 [tool.mypy] python_version 对齐（requires-python >= 3.10）；
   // 不显式配置时 pyright 会跟随本机解释器版本，不同机器检查结果不一致。
   "pythonVersion": "3.10",

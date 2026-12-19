@@ -28,9 +28,13 @@ class ContextHolder(Generic[T]):
 
     典型用法::
 
-        holder = ContextHolder[MyType]("my_name")
-        with holder.using(value):
-            ...holder.get() 拿到 value；出了 with 自动还原...
+        from pykunlun.context import ContextHolder
+
+        holder = ContextHolder[str]("current_user", default="anonymous")
+
+        with holder.using("zhang"):
+            current = holder.get()        # 'zhang'
+        holder.get()                      # 'anonymous' —— 出了 with 自动还原
     """
 
     def __init__(self, name: str, default: T | None = None) -> None:
@@ -93,8 +97,13 @@ class ContextHolder(Generic[T]):
 
         Example::
 
-            with holder.using(value):
-                do_work()   # holder.get() 拿到 value；出了 with 自动还原
+            from pykunlun.context import ContextHolder
+
+            holder = ContextHolder[str]("current_user", default="anonymous")
+
+            with holder.using("zhang") as current:   # as 后面就是传入的值
+                holder.get()                         # 'zhang'
+            holder.get()                             # 'anonymous' —— 出了 with 自动还原
 
         Args:
             value: with 块期间生效的值。

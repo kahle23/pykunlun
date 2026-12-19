@@ -75,9 +75,12 @@ class OcrEngine(ABC):
         传入的 numpy 图像数组不会被修改——:meth:`_load_image` 在加载阶段会创建副本，
         因此 :meth:`recognize_and_draw` 的绘制操作不会影响调用方持有的原图。
 
-    通常直接构造使用（构造时自动校验），也可注册到 :class:`OcrManager` 按名称管理::
+    通常直接构造使用（构造时自动校验），也可注册到 :class:`OcrManager` 按名称管理。
+    以内置的 :class:`~pykunlun.ai.ocr.rapidocr_engine.RapidOcr` 为例::
 
-        engine = SomeOcrEngine(cfg)
+        from pykunlun.ai.ocr import OcrCfg, RapidOcr
+
+        engine = RapidOcr(OcrCfg(use_angle_cls=False))   # 关闭方向分类，更快
         text = engine.recognize("image.png")
     """
 
@@ -159,7 +162,7 @@ class OcrEngine(ABC):
     #: 其运行时不可修改性由 :meth:`__setattr__` 显式拦截保证（详见该方法的说明）。
     #:
     #: 注意：这是"类型"而非"名字"。同一类型可在 :class:`OcrManager` 中注册多份不同配置的
-    #: 实例，由 :meth:`OcrManager.register_engine` 的 ``name``（实例别名）区分。
+    #: 实例，由 :meth:`OcrManager.register_engine` 的 ``name``（实例名）区分。
     engine_type: ClassVar[str]
     # endregion
 
