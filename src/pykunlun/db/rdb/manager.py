@@ -15,7 +15,7 @@ from typing import Any
 from pykunlun.util import logutil
 
 from .backup import RdbBackupResult, RdbBackupService
-from .cfg import RdbCfg
+from .cfg import RdbCfg, RdbDumpOptions, RdbDumpProgress
 from .client import RdbClient
 from .readonly import RdbReadOnlyClient
 
@@ -585,11 +585,10 @@ class RdbManager:
         self,
         cfg: RdbCfg,
         output_path: str,
-        tables: list[str] | None = None,
-        schema_only: bool = False,
-        compress: bool = True,
+        options: RdbDumpOptions | None = None,
+        *,
         verbose: bool = False,
-        timeout: int | None = None,
+        on_progress: Callable[[RdbDumpProgress], None] | None = None,
     ) -> RdbBackupResult:
         """
         执行数据库备份（透传 :meth:`RdbBackupService.dump`）。
@@ -604,11 +603,10 @@ class RdbManager:
         Args:
             cfg: 数据库配置（``cfg.db_type`` 决定用哪个备份服务）。
             output_path: 输出文件路径。
-            tables: 只备份指定的表。
-            schema_only: 只备份结构，不备份数据。
-            compress: 是否 gzip 压缩。
+            options: 备份设置（备份哪些表、压缩格式、超时等）；``None`` 表示取
+                ``cfg.dump_options`` 里的设置，没配置时用内置默认值。
             verbose: 是否显示详细输出（命令与环境变量自动脱敏）。
-            timeout: 命令执行超时秒数，``None`` 用备份服务默认值。
+            on_progress: 进度回调，``None`` 表示不回调。
 
         Returns:
             :class:`RdbBackupResult` 备份结果。
@@ -616,7 +614,9 @@ class RdbManager:
         db_type = cfg.db_type
         if not db_type:
             raise ValueError(f"备份操作要求 cfg.db_type 不能为空：{cfg.database!r}")
-        return self.get_backup_service(db_type).dump(cfg, output_path, tables, schema_only, compress, verbose, timeout)
+        return self.get_backup_service(db_type).dump(
+            cfg, output_path, options, verbose=verbose, on_progress=on_progress
+        )
 
     def restore(
         self, cfg: RdbCfg, input_path: str, verbose: bool = False, timeout: int | None = None
