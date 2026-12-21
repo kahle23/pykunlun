@@ -9,8 +9,11 @@ pykunlun.ai.ocr 的单元测试。
     :meth:`unregister_engine_class`）；
   - :class:`OcrManager` 实例注册表（:meth:`register_engine` 工厂化创建与直传实例、
     :meth:`get_engine` 按名查找、:meth:`get_registered_engine_names`、
-    :meth:`unregister_engine`），以及同类型多别名并存。
+    :meth:`unregister_engine`），以及同类型多别名并存；
+  - :meth:`OcrEngine.draw_results`：识别结果已有时只画框、不再识别（需要 opencv，没装则跳过）。
 """
+
+from pathlib import Path
 
 import pytest
 
@@ -134,6 +137,50 @@ class TestOcrManager:
         eng = m.get_engine("lazy")  # 首次未命中 → 触发 loader
         assert loaded == ["lazy"]
         assert isinstance(eng, _StubOcr)
+
+
+# endregion
+
+
+# region ======== OcrEngine：结果已有时只画框，不再识别 ========
+class TestDrawResults:
+    """draw_results 不触发识别；recognize_and_draw 仍是识别一次。需要 opencv，没装则跳过。"""
+
+    def test_draw_results_does_not_recognize_again(self) -> None:
+        pytest.importorskip("cv2")
+        import numpy as np
+
+        calls: list[int] = []
+
+        class _CountOcr(OcrEngine):
+            engine_type = "count"
+
+            def _recognize_array(self, image: object) -> list[OcrResult]:
+                calls.append(1)
+                return [OcrResult(text="demo", bbox=[(2, 2), (18, 2), (18, 18), (2, 18)], confidence=1.0)]
+
+        eng = _CountOcr(OcrCfg())
+        img = np.zeros((40, 100, 3), np.uint8)
+        results = eng.recognize_with_details(img)
+        assert len(calls) == 1
+
+        drawn = eng.draw_results(img, results)
+        assert len(calls) == 1  # 结果已有，只是画框
+        assert drawn.any()  # 画上了东西
+        assert not img.any()  # 传入的原图没动
+
+        eng.recognize_and_draw(img)
+        assert len(calls) == 2  # 认一次、画一次，不是两次
+
+    def test_draw_results_saves_file_and_skips_boxless(self, tmp_path: Path) -> None:
+        pytest.importorskip("cv2")
+        import numpy as np
+
+        boxed = OcrResult(text="demo", bbox=[(2, 2), (18, 2), (18, 18), (2, 18)], confidence=1.0)
+        boxless = OcrResult(text="no box", bbox=[], confidence=1.0)
+        out = tmp_path / "标注.png"
+        _StubOcr(OcrCfg()).draw_results(np.zeros((40, 100, 3), np.uint8), [boxed, boxless], output_path=str(out))
+        assert out.exists()
 
 
 # endregion

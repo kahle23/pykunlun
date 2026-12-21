@@ -27,6 +27,8 @@ pykunlun 是与具体业务无关的 Python 底层能力库：零必需依赖，
 | [registry](./registry/README.md) | 模块 | 按名存取的注册表和管理器基类：怎么注册，怎么派生自己的管理器 |
 | [action](./action/README.md) | 模块 | 按名字注册、查找、执行动作（任意可调用对象） |
 | [context](./context/README.md) | 模块 | 跨切面状态挂载和线程/协程隔离的"当前值"容器 |
+| [text](./text/README.md) | 模块 | 文字归格、零碎文字合并成段、按宽度断行和翻译对照校验 |
+| [math](./math/README.md) | 模块 | 矩形、表格线、格子等纯几何数值计算 |
 | [envinfo](./envinfo/README.md) | 模块 | 环境信息只读查询：操作系统、家目录、解释器、包名与版本 |
 | [system](./system/README.md) | 模块 | 环境变量永久写入的抽象与 pip 多镜像装包，两个子模块都会永久改动机器 |
 | [ai.ocr](./ai/ocr/README.md) | 模块 | 图片文字识别的统一接口，自带装完就能用的轻量本地实现 |

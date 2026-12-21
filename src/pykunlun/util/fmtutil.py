@@ -32,12 +32,15 @@ def format_bytes(size: float, unit: ByteUnit | str | None = None) -> str:
         '1.5 KB'
         >>> format_bytes(1536, unit="B")
         '1536.0 B'
+        >>> format_bytes(1536, unit=ByteUnit.B)
+        '1536.0 B'
         >>> format_bytes(1536, unit="MB")
         '0.0 MB'
         >>> format_bytes(1536, unit=ByteUnit.KB)
         '1.5 KB'
     """
-    if not unit:
+    # 不能写成 `if not unit`：ByteUnit.B 的枚举值是 0，真值判断下是假值，会被误当成"未指定单位"
+    if unit is None or unit == "":
         # 自动推断：依次尝试各单位，取首个不超过 1024 的（最大单位兜底）
         for u in ByteUnit:
             if size < 1024 or u is _MAX_UNIT:

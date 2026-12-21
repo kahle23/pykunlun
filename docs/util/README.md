@@ -281,6 +281,7 @@ fmtutil.format_bytes(1536)                    # '1.5 KB' —— 不传单位自�
 fmtutil.format_bytes(0)                       # '0.0 B'
 fmtutil.format_bytes(1536, unit="B")          # '1536.0 B' —— 指定单位，标签大小写不敏感
 fmtutil.format_bytes(1536, unit=ByteUnit.MB)  # '0.0 MB' —— 传枚举成员同样可以
+fmtutil.format_bytes(1536, unit=ByteUnit.B)   # '1536.0 B' —— 枚举值为 0 的 B 也照常指定
 fmtutil.format_bytes(1, unit="TiB")           # ValueError —— 不认识的单位
 ```
 

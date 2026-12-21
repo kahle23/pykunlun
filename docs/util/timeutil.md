@@ -67,6 +67,21 @@ timeutil.parse("20240115143000") == datetime(2024, 1, 15, 14, 30)             # 
   只要时间就接 `parse_time`；要拼上今天的日期，用结果自己 `replace`。
 - 输入带 UTC 偏移（`+08:00`）解析出带时区的 datetime，`Z` 结尾解析出 naive，两者都以
   ISO 专用格式优先识别，见[已知坑与版本兼容](#已知坑与版本兼容)。
+- 没有年份的月日写法（`01月15日`、`01月15日 14:30`）补当年年份，不再用 `strptime` 的默认年份 1900；
+  `02月29日` 只在闰年解析得出来，平年返回 `None`。
+
+没有年份的月日写法补当年年份：
+
+```python
+from datetime import datetime
+
+from pykunlun.util import timeutil
+
+year = datetime.today().year
+timeutil.parse("01月15日") == datetime(year, 1, 15)                # True
+timeutil.parse("01月15日 14:30") == datetime(year, 1, 15, 14, 30)  # True
+timeutil.parse_date("01月15日").year == year                       # True
+```
 
 带偏移与 `Z` 结尾的差别，用 `tzinfo` 一眼分辨：
 
@@ -139,9 +154,9 @@ timeutil.parse("20240115") == datetime(2024, 1, 15)                   # True —
 | `%Y年%m月%d日 %H:%M:%S` | `2024年01月15日 14:30:00` |
 | `%Y年%m月%d日 %H:%M` | `2024年01月15日 14:30` |
 | `%Y年%m月%d日` | `2024年01月15日` |
-| `%m月%d日 %H:%M:%S` | `01月15日 14:30:00` |
-| `%m月%d日 %H:%M` | `01月15日 14:30` |
-| `%m月%d日` | `01月15日` |
+| `%m月%d日 %H:%M:%S` | `01月15日 14:30:00`（没有年份，解析时补当年） |
+| `%m月%d日 %H:%M` | `01月15日 14:30`（没有年份，解析时补当年） |
+| `%m月%d日` | `01月15日`（没有年份，解析时补当年） |
 | `%B %d, %Y %H:%M:%S` | `January 15, 2024 14:30:00` |
 | `%B %d, %Y %H:%M` | `January 15, 2024 14:30` |
 | `%b %d, %Y %H:%M:%S` | `Jan 15, 2024 14:30:00` |
@@ -261,6 +276,8 @@ timeutil.remove_format("%d|%m|%Y")
 | `01/02/2024` 解析成了 1 月 2 日，想要 2 月 1 日 | 月日可互换的输入固定按月在前的写法裁决，不随使用历史改变 | 格式明确时直接 `datetime.strptime(s, "%d/%m/%Y")`，不走自动识别 |
 | `14:30` 解析出了 `datetime(1900, 1, 1, 14, 30)`，年月日不对 | 纯时间字符串没有日期部分，`strptime` 补了默认年月日 | 只要时间用 `parse_time`；要日期就用完整的日期时间字符串 |
 | 带 `+08:00` 的输入解析结果和库里其他时间混算报错（`TypeError: can't subtract offset-naive and offset-aware datetimes`） | 带偏移的 ISO 格式解析出带时区的 datetime，全库其他时间都是 naive | 混算前统一：`dt = dt.replace(tzinfo=None)` 或 `dt.astimezone(None)` |
+| `parse("01月15日")` 的年份不是 1900 了 | 没有年份的月日写法改成补当年年份。旧版靠 `strptime` 补 1900，而 Python 3.15 起 `strptime` 对这类格式直接报错，这三个格式会失效 | 只取月、日的代码不受影响；要固定年份就在输入里写上年份 |
+| `parse("02月29日")` 平年返回 `None` | 没有年份的月日写法按当年年份解析，平年没有 2 月 29 日 | 输入里带上年份（如 `2024年02月29日`） |
 | 组件 | 要求 | 说明 |
 |------|------|------|
 | Python | ≥ 3.10 | 纯标准库 |

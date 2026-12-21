@@ -13,7 +13,7 @@ OCR 策略抽象基类。
 numpy / opencv 是 OCR 场景下不可避免的依赖（OpenCV 的 imread 返回 ndarray，
 polylines / putText 也只接收 ndarray）。本模块不在顶部导入它们，仅做 ``TYPE_CHECKING``
 类型提示（运行时零成本），运行期的实际导入下沉到 :meth:`OcrEngine._load_image` 与
-:meth:`recognize_and_draw` 内部，保证 ``import pykunlun.ai.ocr`` 时不连带加载重依赖。
+:meth:`OcrEngine._draw` 内部，保证 ``import pykunlun.ai.ocr`` 时不连带加载重依赖。
 """
 
 import os
@@ -57,6 +57,7 @@ class OcrEngine(ABC):
       - ``recognize``               : ``_load_image → _recognize_array → _filter_results → 纯文本``
       - ``recognize_with_details``  : 同上，返回 :class:`OcrResult` 列表
       - ``recognize_and_draw``      : 在图像上绘制边界框与文本标签并可选保存
+      - ``draw_results``            : 把已有的识别结果画到图像上，不重新识别
 
     调用链示意::
 
@@ -305,6 +306,9 @@ class OcrEngine(ABC):
         """
         识别图片中的文字，并在图片上绘制边界框与文本标签。
 
+        相当于 :meth:`recognize_with_details` 加 :meth:`draw_results`。识别结果已经拿到时
+        直接调 :meth:`draw_results`，同一张图不会识别两遍。
+
         Args:
             image: 图片路径或 OpenCV 图像数组。传入数组时会创建副本，不修改原图。
             color: 边界框与文本颜色，BGR 格式。
@@ -319,12 +323,59 @@ class OcrEngine(ABC):
             ValueError: 无法读取图片文件。
             TypeError: image 类型不支持。
         """
+        img = self._load_image(image)
+        results = self._filter_results(self._recognize_array(img))
+        return self._draw(img, results, color, thickness, output_path)
+
+    def draw_results(
+        self,
+        image: "str | npt.NDArray[Any]",
+        results: list[OcrResult],
+        color: tuple[int, int, int] = (0, 255, 0),
+        thickness: int | None = None,
+        output_path: str | None = None,
+    ) -> "npt.NDArray[Any]":
+        """
+        把已有的识别结果画到图片上，不重新识别。
+
+        :meth:`recognize_and_draw` 的后半段。识别结果已经拿到（如调过
+        :meth:`recognize_with_details`）时用本方法，同一张图只识别一次。
+        ``image`` 的加载、副本与保存规则同 :meth:`recognize_and_draw`；没有边界框的结果画不了，跳过。
+
+        Args:
+            image: 图片路径或 OpenCV 图像数组。传入数组时会创建副本，不修改原图。
+            results: 要绘制的识别结果，通常是 :meth:`recognize_with_details` 的返回值。
+            color: 边界框与文本颜色，BGR 格式。
+            thickness: 边界框线条粗细；为 ``None`` 时按 cv2 默认粗细（1）绘制。
+            output_path: 结果保存路径；为 ``None`` 时仅返回图像数组不保存。
+
+        Returns:
+            绘制了边界框与文本标签的图像数组（BGR 格式）。
+
+        Raises:
+            FileNotFoundError: 图片路径不存在。
+            ValueError: 无法读取图片文件。
+            TypeError: image 类型不支持。
+        """
+        img = self._load_image(image)
+        return self._draw(img, results, color, thickness, output_path)
+
+    def _draw(
+        self,
+        img: "npt.NDArray[Any]",
+        results: list[OcrResult],
+        color: tuple[int, int, int],
+        thickness: int | None,
+        output_path: str | None,
+    ) -> "npt.NDArray[Any]":
+        """在已加载的图像数组上绘制结果（内部工具，:meth:`recognize_and_draw` 与 :meth:`draw_results` 共用）。"""
         import cv2
         import numpy as np
 
-        img = self._load_image(image)
         line_thickness = 1 if thickness is None else thickness
-        for item in self._filter_results(self._recognize_array(img)):
+        for item in results:
+            if not item.bbox:
+                continue  # 没有框的结果画不了
             # reshape 的存根重载表含 Self 返回分支（numpy 存根自身即注释 checker false positive），
             # pyright strict 判成员部分未知，忽略该行存根级误报。
             pts = np.array(item.bbox, np.int32).reshape((-1, 1, 2))  # pyright: ignore[reportUnknownMemberType]

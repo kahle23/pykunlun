@@ -17,7 +17,9 @@
 五个名字都从包顶层导入：`from pykunlun.ai.ocr import OcrCfg, OcrEngine, OcrManager, OcrResult, RapidOcr`，
 写成 `from pykunlun.ai import ...` 也一样。
 
-本包只负责"图变文字"。EasyOCR、PaddleOCR、走常驻服务的代理实现由 baibao 提供，本篇不展开。
+分工：拿到识别结果之后，文字归格、合并成段是 [text](../../text/README.md) 的事，矩形、外接框这些计算在
+[math](../../math/README.md)，本包只负责"图变文字"。EasyOCR、PaddleOCR、走常驻服务的代理实现由 baibao
+提供，本篇不展开。
 
 ## 安装与依赖
 
@@ -233,6 +235,10 @@ engine.recognize_and_draw(img, output_path=out)      # 中文路径也能存
 os.path.exists(out)                                  # True
 ```
 
+识别结果已经拿到（比如已经调过 `recognize_with_details`）时，不必再调 `recognize_and_draw`：
+`draw_results(image, results, color=(0, 255, 0), thickness=None, output_path=None)` 只画框不识别，
+`results` 传 `recognize_with_details` 的返回值，其余参数同 `recognize_and_draw`。
+
 文字标签用 cv2 的 Hershey 字体，画不了中文（见坑表）。调用方不需要 close 或释放任何东西：
 图片数组是普通 ndarray，识别完即用即弃。
 
@@ -264,8 +270,9 @@ os.path.exists(out)                                  # True
 
 ### 位置框：四个角点
 
-坐标约定：左上角原点、y 向下；形状是四个角点而不是 `[x0, y0, x1, y1]` 矩形——检测框是四边形，装得下轻微的倾斜和透视。
-需要 `[x0, y0, x1, y1]` 矩形时，取四个点的最小外接矩形：
+坐标约定与 [text](../../text/README.md)、[math](../../math/README.md) 一致：左上角原点、y 向下；
+但形状不是那两边的 `[x0, y0, x1, y1]` 矩形，而是四个角点——检测框是四边形，装得下轻微的倾斜和透视。
+要喂给 text、math 的函数，先取四个点的最小外接矩形转成 `[x0, y0, x1, y1]`：
 
 ```python
 from pykunlun.ai.ocr import OcrResult
@@ -275,6 +282,7 @@ r = OcrResult(text="HELLO", bbox=[(7, 13), (115, 14), (114, 55), (7, 54)], confi
 xs = [p[0] for p in r.bbox]
 ys = [p[1] for p in r.bbox]
 rect = [min(xs), min(ys), max(xs), max(ys)]          # [7, 13, 115, 55] —— [x0, y0, x1, y1]
+item = {"bbox": rect, "text": r.text}                # text 包函数要的文字项字典
 ```
 
 ## 用 OcrManager 管理引擎实例
@@ -436,6 +444,48 @@ manager.recognize_with_details(np.zeros((8, 8, 3), np.uint8), name="u")[0].confi
 | rapidocr | v3.x（≥ 3.9.0 内置 PP-OCRv6 small 模型） | 模型随包内置，实例化不联网 |
 | 平台 | 三平台可用 | 本篇示例只在 Windows 上实测 |
 | 重型引擎 | 上层包 baibao | EasyOCR、PaddleOCR、常驻服务代理 |
+
+## 完整示例
+
+识别一张"扫描件"截图，把结果转成 text 包要的文字项并成段，最后画框存档。
+真实场景里图片来自文件，这里用 `cv2.putText` 现画一张（所以文字是英文）：
+
+```python
+import os
+import tempfile
+
+import cv2
+import numpy as np
+
+from pykunlun.ai.ocr import OcrCfg, RapidOcr
+from pykunlun.text import merge_boxes
+
+img = np.full((120, 320, 3), 255, np.uint8)
+cv2.putText(img, "French terry", (16, 44), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 0, 0), 2, cv2.LINE_AA)
+cv2.putText(img, "Weight 240gsm", (16, 96), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 0, 0), 2, cv2.LINE_AA)
+
+ocr = RapidOcr(OcrCfg(use_angle_cls=False))          # 版式正的截图，方向分类可省
+ocr.recognize(img)                                   # 'French terry\nWeight 240gsm'
+
+details = ocr.recognize_with_details(img)
+[(r.text, round(r.confidence, 2)) for r in details]  # [('French terry', 1.0), ('Weight 240gsm', 1.0)]
+
+# 四点框转 [x0, y0, x1, y1]，凑成 text 包要的文字项
+items = []
+for r in details:
+    xs = [p[0] for p in r.bbox]
+    ys = [p[1] for p in r.bbox]
+    items.append({"bbox": [min(xs), min(ys), max(xs), max(ys)], "text": r.text})
+
+[round(p, 1) for p in items[0]["bbox"]]              # [10, 16, 178, 55]
+
+for block in merge_boxes(items):
+    print(block["text"])                             # French terry / Weight 240gsm 各一段
+
+out = os.path.join(tempfile.mkdtemp(), "标注.png")
+ocr.recognize_and_draw(img, output_path=out)         # 画在副本上，img 没动
+os.path.exists(out)                                  # True
+```
 
 ## 待确认事项
 

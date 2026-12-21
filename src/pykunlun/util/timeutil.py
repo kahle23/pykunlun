@@ -6,8 +6,12 @@
 
 自动解析对有歧义的输入按固定规则裁决：月与日位置可互换的格式排在不易歧义的格式之后，
 且按中国习惯月在前的写法优先；这一先后不随自适应重排改变。
+
+没有年份的月日写法（如 ``01月15日``）由本模块补上当年年份再解析，不交给 ``strptime``
+补默认年份：那个默认值是 1900，Python 3.13 起对这类格式告警，3.15 起直接报 ``ValueError``。
 """
 
+import re
 from datetime import date, datetime, time
 
 # 时间格式列表，按优先级排序（datetime 格式在前）
@@ -40,6 +44,7 @@ _time_formats: dict[str, int] = {
     "%Y年%m月%d日 %H:%M:%S": 0,  # 中文日期时间（冒号分隔）
     "%Y年%m月%d日 %H:%M": 0,  # 中文日期时间（无秒）
     "%Y年%m月%d日": 0,  # 中文日期
+    # 下面三个没有年份：parse 先补上当年年份再解析（见 _is_yearless_day_format），不交给 strptime
     "%m月%d日 %H:%M:%S": 0,  # 中文短日期时间
     "%m月%d日 %H:%M": 0,  # 中文短日期时间（无秒）
     "%m月%d日": 0,  # 中文短日期
@@ -124,6 +129,38 @@ _CONFLICT_GROUPS: tuple[tuple[str, ...], ...] = (
     ("%m/%d/%y", "%d/%m/%y"),
     ("%m-%d-%Y", "%d-%m-%Y"),
 )
+
+# strptime 的指令：一个 % 加一个字母
+_DIRECTIVE_PATTERN = re.compile(r"%[A-Za-z]")
+
+
+def _is_yearless_day_format(fmt: str) -> bool:
+    """
+    判断格式是否“有日无年”：含 ``%d``（或同义的 ``%e``），却既没有 ``%Y`` 也没有 ``%y``。
+
+    这类格式不能直接交给 :meth:`datetime.datetime.strptime`：它会把年份补成 1900
+    （Python 3.13 起对此告警，3.15 起直接抛 ``ValueError``），要由 :func:`parse` 先补年份。
+
+    Args:
+        fmt: 时间格式字符串，如 ``"%m月%d日"``。
+
+    Returns:
+        有日无年返回 True。
+    """
+    directives = _DIRECTIVE_PATTERN.findall(fmt.replace("%%", ""))
+    has_day = "%d" in directives or "%e" in directives
+    has_year = "%Y" in directives or "%y" in directives
+    return has_day and not has_year
+
+
+def _current_year() -> int:
+    """
+    取当年年份，供有日无年的格式补年份；单独成函数，是为了测试里能替换成固定年份。
+
+    Returns:
+        当年年份，如 2026。
+    """
+    return datetime.now().year
 
 
 def add_format(fmt: str, count: int = 0) -> None:
@@ -221,10 +258,12 @@ def parse(time_str: str) -> datetime | None:
 
     月与日位置可互换的输入（如 ``01/02/2024``）按月在前的写法解析；
     月在前的写法解析不了才按日在前（如 ``15/01/2024``）。
+    没有年份的月日写法（如 ``01月15日``、``01月15日 14:30``）补当年年份：
+    ``01月15日`` 解析成当年的 1 月 15 日；``02月29日`` 只在闰年解析得出来，平年返回 ``None``。
 
     Args:
         time_str: 日期或时间字符串。
-            日期示例: "2024-01-15", "01/15/2024", "January 15, 2024"
+            日期示例: "2024-01-15", "01/15/2024", "January 15, 2024", "01月15日"
             时间示例: "14:30:00", "2:30 PM"
             日期时间示例: "2024-01-15 14:30:00", "2024-01-15T14:30:00Z"
 
@@ -239,7 +278,11 @@ def parse(time_str: str) -> datetime | None:
     # 尝试解析
     for fmt, count in _time_formats.items():
         try:
-            result = datetime.strptime(time_str, fmt)
+            if _is_yearless_day_format(fmt):
+                # 有日无年的格式：输入和格式前面都补上当年年份再交给 strptime
+                result = datetime.strptime(f"{_current_year()}{time_str}", f"%Y{fmt}")
+            else:
+                result = datetime.strptime(time_str, fmt)
             # 解析成功，更新统计
             _time_formats[fmt] = count + 1
             # 定期重新排序格式列表（每 100 次成功解析后）

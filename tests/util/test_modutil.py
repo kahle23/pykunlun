@@ -10,6 +10,10 @@ pykunlun.util.modutil 模块导入工具的单元测试。
   - 加载结果缓存进宿主模块自己的命名空间，再次访问不再触发导入；
   - 不写进 modutil 的命名空间，懒加载名与 modutil 既有属性重名时也不覆盖；
   - 未声明的属性抛 AttributeError；加载器没挂到模块上时照常返回值、不往任何地方写。
+
+覆盖 :func:`is_installed` 的探测语义：
+  - 已安装返回 True、未安装返回 False；探测不执行目标模块的顶层代码；
+  - 相对模块名没有父包上下文时按未安装处理，返回 False 而不抛异常。
 """
 
 import importlib
@@ -271,6 +275,50 @@ class TestLazyLoaderCachesIntoHost:
         assert loader("loads") is json.loads
         assert "loads" not in vars(modutil)
         assert "loads" not in vars(sys.modules[__name__])
+
+
+# endregion
+
+
+# region ======== 探测模块是否已安装 ========
+class TestIsInstalled:
+    """
+    测试 is_installed 的探测语义（只查元数据，不导入目标模块）。
+    """
+
+    @pytest.mark.parametrize("module_name", ["json", "os.path"])
+    def test_installed_module_returns_true(self, module_name: str) -> None:
+        """
+        标准库的顶层模块与子模块都查得到。
+        """
+        assert modutil.is_installed(module_name) is True
+
+    @pytest.mark.parametrize("module_name", ["no_such_module_xyz", "no_such_pkg_xyz.sub"])
+    def test_missing_module_returns_false(self, module_name: str) -> None:
+        """
+        不存在的模块、以及顶级包就不存在的点分名，都返回 False 而不抛异常。
+        """
+        assert modutil.is_installed(module_name) is False
+
+    def test_relative_name_returns_false(self) -> None:
+        """
+        相对模块名没有父包上下文：按未安装处理，返回 False 而不是抛 ValueError。
+        """
+        assert modutil.is_installed(".sub") is False
+
+    def test_probe_does_not_execute_target(self, modules_dir: Path) -> None:
+        """
+        探测不执行目标模块的顶层代码：模块一旦被执行就会写出的标记文件不存在。
+        """
+        pkg = modules_dir / f"{_PREFIX}probe"
+        pkg.mkdir()
+        (pkg / "__init__.py").write_text(
+            "from pathlib import Path\nPath(__file__).with_name('imported.txt').write_text('x', encoding='utf-8')\n",
+            encoding="utf-8",
+        )
+        assert modutil.is_installed(f"{_PREFIX}probe") is True
+        assert not (pkg / "imported.txt").exists()
+        assert f"{_PREFIX}probe" not in sys.modules
 
 
 # endregion

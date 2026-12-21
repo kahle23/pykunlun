@@ -158,7 +158,7 @@ class TestPutAndGet:
         client.put_object("a/b.bin", b"\x00\x01\xff")
         assert client.get_object("a/b.bin") == b"\x00\x01\xff"
         # 落盘位置符合键映射
-        assert os.path.join(root_dir, "oss", "a", "b.bin")
+        assert os.path.exists(os.path.join(root_dir, "oss", "a", "b.bin"))
 
     def test_put_text_encoded_utf8(self, client: LocalOssClient) -> None:
         """

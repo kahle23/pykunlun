@@ -6,20 +6,17 @@ pykunlun.util.timeutil 时间处理工具的单元测试。
     改动前取得的迭代器仍能遍历完；
   - 月与日位置可互换的输入按月在前的写法解析，该格式组整体排在最后，
     且大量解析“日在前”的输入之后规则不变；6 位纯数字优先当时刻；
-  - 重排按解析成功次数降序且稳定、重复添加不覆盖计数、删除的返回值、解析计数与自动重排。
+  - 重排按解析成功次数降序且稳定、重复添加不覆盖计数、删除的返回值、解析计数与自动重排；
+  - 没有年份的月日写法（01月15日）补当年年份解析，不再把“有日无年”的格式交给 strptime。
 """
 
+import warnings
 from collections.abc import Iterator
 from datetime import datetime, timedelta
 
 import pytest
 
 from pykunlun.util import timeutil
-
-# timeutil 的格式表里有 3 个“有日无年”的格式（%m月%d日…）。Python 3.13 起，strptime 每次编译这类格式
-# 都会发 DeprecationWarning，并声明 3.15 起行为将变。这是 timeutil 的存量问题，与本文件的用例无关，
-# 先在此定向屏蔽；格式表的这类格式去留定论后移除。
-pytestmark = pytest.mark.filterwarnings("ignore:Parsing dates involving a day of month:DeprecationWarning")
 
 # 月与日位置可互换的格式组：(月在前的格式, 日在前的格式)。用例直接从这张规则表生成。
 _MONTH_DAY_GROUPS = timeutil._CONFLICT_GROUPS[3:]
@@ -207,6 +204,73 @@ class TestMonthDaySwap:
         """
         sample = datetime(2024, 1, 15, 3, 4, 5).strftime(day_first)
         assert timeutil.parse(sample) == datetime.strptime(sample, day_first)
+
+
+# endregion
+
+
+# region ======== 没有年份的月日写法 ========
+class TestYearlessMonthDay:
+    """
+    有日无年的格式由 parse 补上当年年份再解析，不交给 strptime 补默认年份 1900。
+    """
+
+    @pytest.fixture
+    def current_year(self, monkeypatch: pytest.MonkeyPatch) -> int:
+        """
+        把“当年年份”固定成 2024（闰年）：结果可断言，闰日用例也能复现。
+        """
+        monkeypatch.setattr(timeutil, "_current_year", lambda: 2024)
+        return 2024
+
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            ("01月15日", datetime(2024, 1, 15)),
+            ("01月15日 14:30", datetime(2024, 1, 15, 14, 30)),
+            ("01月15日 14:30:20", datetime(2024, 1, 15, 14, 30, 20)),
+            ("02月29日", datetime(2024, 2, 29)),
+        ],
+    )
+    def test_builtin_formats_get_current_year(
+        self, current_year: int, formats_snapshot: None, text: str, expected: datetime
+    ) -> None:
+        """
+        内置的三个无年份月日格式都按当年年份解析；闰年时 02月29日 也解析得出来。
+        """
+        assert timeutil.parse(text) == expected
+
+    def test_leap_day_fails_in_common_year(self, monkeypatch: pytest.MonkeyPatch, formats_snapshot: None) -> None:
+        """
+        平年没有 2 月 29 日：按当年年份补上后过不了校验，返回 None。
+        """
+        monkeypatch.setattr(timeutil, "_current_year", lambda: 2023)
+        assert timeutil.parse("02月29日") is None
+
+    def test_added_yearless_format_gets_year_too(self, current_year: int, formats_snapshot: None) -> None:
+        """
+        规则对 add_format 加进来的有日无年格式同样生效。
+        """
+        assert timeutil.parse("15|01") is None
+        timeutil.add_format("%d|%m")
+        assert timeutil.parse("15|01") == datetime(2024, 1, 15)
+
+    def test_success_is_counted_on_the_matched_format(self, current_year: int, formats_snapshot: None) -> None:
+        """
+        解析成功照常给匹配到的原格式计一次数，而不是给补了 %Y 的格式。
+        """
+        before = timeutil.get_format_stats()["%m月%d日"]
+        assert timeutil.parse("01月15日") == datetime(2024, 1, 15)
+        assert timeutil.get_format_stats()["%m月%d日"] == before + 1
+
+    def test_yearless_format_never_reaches_strptime(self, current_year: int, formats_snapshot: None) -> None:
+        """
+        有日无年的格式不再交给 strptime：解析这类输入不发 DeprecationWarning
+        （Python 3.15 起 strptime 对这类格式直接报 ValueError，三个格式会静默失效）。
+        """
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", DeprecationWarning)
+            assert timeutil.parse("01月15日") == datetime(2024, 1, 15)
 
 
 # endregion
